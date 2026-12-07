@@ -1,7 +1,7 @@
 // Efiko — white-label tenancy (Phase A). A paid institution gets its own branded
 // view (logo, name, brand colour, its courses), chosen by ?org=<id> or subdomain.
 // Configs live in /tenants.json; onboarding a university = add a config there.
-const FALLBACK = { id: 'default', name: 'Efiko', institution: '', logo: '/logo.png', color: '#14b8a6' };
+const FALLBACK = { id: 'default', name: 'Efiko', institution: '', logo: '/logo.png', color: '#0e7a38', color2: '#22c55e' };
 const GATEWAY = import.meta.env.VITE_GATEWAY || 'http://localhost:4100';
 
 function orgId() {
@@ -30,7 +30,7 @@ export function applyTheme(tenant) {
   if (!tenant?.color) return;
   const root = document.documentElement.style;
   root.setProperty('--brand', tenant.color);
-  root.setProperty('--brand-2', lighten(tenant.color, 0.4));
+  root.setProperty('--brand-2', tenant.color2 || lighten(tenant.color, 0.4));
 }
 
 /** Resolve the active tenant (network → localStorage cache → default) and theme the app. */
