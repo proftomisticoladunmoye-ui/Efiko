@@ -638,7 +638,7 @@ export default function App() {
         <footer className="app-footer">
           <a href="/about/">About</a>
           <span className="app-footer-dot" aria-hidden="true">·</span>
-          <a href="/privacy/">Privacy Policy</a>
+          <a href="/privacy/">Privacy Policy</a><span class="app-footer-dot" aria-hidden="true">·</span><a href="/contact/">Contact</a>
           <span className="app-footer-copy">© {new Date().getFullYear()} Efiko · Psychtrix Initiative Ltd</span>
         </footer>
       </div>
@@ -690,7 +690,7 @@ export default function App() {
       <footer className="app-footer">
         <a href="/about/">About</a>
         <span className="app-footer-dot" aria-hidden="true">·</span>
-        <a href="/privacy/">Privacy Policy</a>
+        <a href="/privacy/">Privacy Policy</a><span class="app-footer-dot" aria-hidden="true">·</span><a href="/contact/">Contact</a>
         <span className="app-footer-copy">© {new Date().getFullYear()} Efiko · Psychtrix Initiative Ltd</span>
       </footer>
       <BottomNav active={view === 'library' ? section : null} onSelect={(id) => goSection(id)} />

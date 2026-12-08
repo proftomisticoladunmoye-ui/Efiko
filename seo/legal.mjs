@@ -10,6 +10,38 @@ const brand = `<a href="/" class="page-brand" aria-label="Efiko home"><img src="
 
 export const aboutPath = '/about';
 export const privacyPath = '/privacy';
+export const contactPath = '/contact';
+
+export function renderContact() {
+  const title = 'Contact & Support — Efiko';
+  const description = 'Get help with Efiko, or reach the team about partnerships, institutions and press. Support for learners, lecturers and universities across Africa.';
+  const body = `<main class="wrap">
+    ${brand}
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span>Contact</span></nav>
+    <h1>Contact &amp; Support</h1>
+    <p class="intro">We're here to help you learn.</p>
+
+    <section class="block prose">
+      <h2>Help &amp; support</h2>
+      <p>Having trouble, or have a question about your account, courses or certificates? Email our support team and we'll get back to you.</p>
+      <p>📧 <a href="mailto:support@efikolearn.online">support@efikolearn.online</a></p>
+    </section>
+
+    <section class="block prose">
+      <h2>Institutions &amp; partnerships</h2>
+      <p>We welcome collaboration with universities, lecturers, funders and organisations expanding access to quality higher education in Africa — including white-labelled Efiko for your institution.</p>
+      <p>📧 <a href="mailto:support@efikolearn.online">support@efikolearn.online</a></p>
+    </section>
+
+    <section class="block prose">
+      <h2>Who we are</h2>
+      <p>Efiko is developed by <strong>Psychtrix Initiative Limited</strong>.<br/>📍 Kampala, Uganda<br/>🌍 <a href="/">efikolearn.online</a></p>
+    </section>
+
+    <section class="block"><a class="hero-cta" href="/">Open the Efiko app</a></section>
+  </main>`;
+  return htmlDocument({ metaInner: metaTags({ title, description, path: contactPath, type: 'website' }), schemaInner: crumb('Contact', contactPath), body });
+}
 
 export function renderAbout() {
   const title = 'About Efiko — AI Learning for African Universities';
