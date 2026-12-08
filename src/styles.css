@@ -1126,7 +1126,7 @@ button.set-link:hover { border-color: var(--brand-2); }
 .lp-social strong { color: var(--text); }
 
 .lp-hero-art { position: relative; display: flex; justify-content: center; }
-.lp-hero-photo { width: 100%; max-width: 480px; height: auto; border-radius: 20px; object-fit: cover;
+.lp-hero-photo { width: 100%; max-width: 480px; height: auto; aspect-ratio: 1312 / 1199; border-radius: 20px; object-fit: cover; display: block;
   box-shadow: 0 24px 60px rgba(14,122,56,.18), 0 2px 8px rgba(0,0,0,.06); background: var(--cream); }
 .lp-hero-float { position: absolute; left: -6px; bottom: -14px; width: 190px; padding: 8px;
   background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.12); }
@@ -1509,3 +1509,12 @@ button.set-link:hover { border-color: var(--brand-2); }
 .plan-features { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
 .plan-features li { font-size: 13px; color: var(--text); line-height: 1.4; }
 .pricing-note { text-align: center; color: var(--muted); font-size: 13px; margin: 22px auto 0; max-width: 640px; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+
+/* Current-subscription strip on the pricing page */
+.sub-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0 auto 18px; max-width: 640px; }
+.sub-strip-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sub-strip-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.sub-strip-info strong { font-size: 16px; }
+.sub-strip-meta { font-size: 12px; color: var(--muted); }
+.sub-strip-cancel { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; flex: none; }
+.sub-strip-cancel:hover { border-color: var(--bad); color: var(--bad); }

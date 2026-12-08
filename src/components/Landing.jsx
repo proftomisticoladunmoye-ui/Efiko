@@ -93,7 +93,7 @@ export default function Landing({ onGetStarted, onSignIn, onAsk, onExplore, onSe
         {!lite && (
           <div className="lp-hero-art">
             <img src="/hero-student.webp" alt="A university student learning with Efiko on a tablet"
-                 className="lp-hero-photo" loading="lazy" width="520" height="490" />
+                 className="lp-hero-photo" width="1312" height="1199" decoding="async" fetchpriority="high" />
             <div className="lp-hero-float" aria-hidden="true"><WhiteboardArt /></div>
           </div>
         )}

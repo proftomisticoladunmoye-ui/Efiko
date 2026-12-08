@@ -53,6 +53,7 @@ import { createInstitution, findByEmail, getOrg, updateBranding, getBranding, pu
 import { createOperator, findByEmail as findOperatorByEmail, getOperator, countOperators, publicOperator, seedFromEnv as seedOperatorFromEnv } from './core/operators.js';
 import { createAnnouncement, listAnnouncements, setAnnouncementActive, deleteAnnouncement, activeAnnouncementsFor } from './core/announcements.js';
 import { getPublicPlans } from './core/plans.js';
+import { getSubscriptionView, cancelSubscription, setAutoRenew } from './core/subscriptions.js';
 
 const PORT = process.env.PORT || 4100;
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'Efiko-verify';
@@ -1155,6 +1156,24 @@ const server = createServer(async (req, res) => {
   // server, never the client.
   if (req.method === 'GET' && url.pathname === '/plans') {
     return json(res, 200, { plans: await getPublicPlans() });
+  }
+  // The signed-in user's current subscription (+ plan details). Defaults to Free.
+  if (req.method === 'GET' && url.pathname === '/subscription') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'unauthorized' });
+    return json(res, 200, await getSubscriptionView(u.userId));
+  }
+  // No-payment actions a user can always take on their own subscription.
+  if (req.method === 'POST' && url.pathname === '/subscription/cancel') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'unauthorized' });
+    return json(res, 200, { subscription: await cancelSubscription(u.userId) });
+  }
+  if (req.method === 'POST' && url.pathname === '/subscription/auto-renew') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'unauthorized' });
+    const { on } = await readBody(req);
+    return json(res, 200, { subscription: await setAutoRenew(u.userId, on) });
   }
 
   // Announcements a learner sees in-app (audience-filtered by their account type). Public:
