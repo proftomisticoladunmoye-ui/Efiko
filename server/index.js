@@ -51,6 +51,7 @@ import { getStats as gamifyStats, award as gamifyAward } from './core/gamificati
 import { verifyToken, verifyPassword, signToken } from './core/auth.js';
 import { createInstitution, findByEmail, getOrg, updateBranding, getBranding, publicOrg, seedFromEnv } from './core/institutions.js';
 import { createOperator, findByEmail as findOperatorByEmail, getOperator, countOperators, publicOperator, seedFromEnv as seedOperatorFromEnv } from './core/operators.js';
+import { createAnnouncement, listAnnouncements, setAnnouncementActive, deleteAnnouncement, activeAnnouncementsFor } from './core/announcements.js';
 
 const PORT = process.env.PORT || 4100;
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'Efiko-verify';
@@ -1149,6 +1150,35 @@ const server = createServer(async (req, res) => {
   // --- EFIKO platform operator (you) — real account login + owner dashboard ---
   // Create an operator. Gated by an existing operator OR the master key (bootstrap). The very
   // first operator is normally seeded from OPERATOR_EMAIL/OPERATOR_PASSWORD on startup.
+  // Announcements a learner sees in-app (audience-filtered by their account type). Public:
+  // visitors see 'all'-audience items only.
+  if (req.method === 'GET' && url.pathname === '/announcements') {
+    const u = await authedUser(req);
+    return json(res, 200, { announcements: await activeAnnouncementsFor(u?.accountType || null) });
+  }
+  // Operator: create / list / activate / delete announcements.
+  if (req.method === 'POST' && url.pathname === '/operator/announcements') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    try { return json(res, 200, { announcement: await createAnnouncement(await readBody(req)) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'GET' && url.pathname === '/operator/announcements') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    return json(res, 200, { announcements: await listAnnouncements() });
+  }
+  if (req.method === 'POST' && url.pathname === '/operator/announcements/toggle') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const { id, active } = await readBody(req);
+    const a = await setAnnouncementActive(id, active);
+    return a ? json(res, 200, { announcement: a }) : json(res, 404, { error: 'not found' });
+  }
+  if (req.method === 'POST' && url.pathname === '/operator/announcements/delete') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const { id } = await readBody(req);
+    await deleteAnnouncement(id);
+    return json(res, 200, { ok: true });
+  }
+
   if (req.method === 'POST' && url.pathname === '/operator/register') {
     if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
     const { name, email, password } = await readBody(req);

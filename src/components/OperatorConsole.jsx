@@ -25,6 +25,8 @@ export default function OperatorConsole({ onExit }) {
   const [payoutsLive, setPayoutsLive] = useState(false);
   const [note, setNote] = useState(null);
   const [gen, setGen] = useState({ topic: '', audience: 'African university students', hours: 2, level: 'beginner' });
+  const [anns, setAnns] = useState([]);
+  const [annForm, setAnnForm] = useState({ title: '', body: '', cta: '', ctaSection: 'market', audience: 'learner' });
 
   const authed = useCallback((path, opts = {}) => fetch(`${GATEWAY}${path}`, {
     ...opts,
@@ -42,6 +44,22 @@ export default function OperatorConsole({ onExit }) {
   const loadPayouts = useCallback(async () => {
     try { const r = await authed('/operator/payouts'); if (r.ok) { const d = await r.json(); setPayouts(d.payouts || []); setPayoutsLive(!!d.live); } } catch { /* offline */ }
   }, [authed]);
+  const loadAnns = useCallback(async () => {
+    try { const r = await authed('/operator/announcements'); if (r.ok) setAnns((await r.json()).announcements || []); } catch { /* offline */ }
+  }, [authed]);
+
+  async function postAnn(e) {
+    e.preventDefault();
+    if (!annForm.title.trim()) return;
+    setBusy(true); setNote(null);
+    try {
+      const r = await authed('/operator/announcements', { method: 'POST', body: JSON.stringify(annForm) });
+      if (r.ok) { setAnnForm({ title: '', body: '', cta: '', ctaSection: 'market', audience: 'learner' }); setNote('✓ Announcement posted — learners will see it on next open.'); await loadAnns(); }
+      else setNote('Could not post announcement.');
+    } catch { setNote('Could not post announcement.'); } finally { setBusy(false); }
+  }
+  async function toggleAnn(id, active) { try { await authed('/operator/announcements/toggle', { method: 'POST', body: JSON.stringify({ id, active }) }); await loadAnns(); } catch { /* offline */ } }
+  async function deleteAnn(id) { setAnns((a) => a.filter((x) => x.id !== id)); try { await authed('/operator/announcements/delete', { method: 'POST', body: JSON.stringify({ id }) }); } catch { /* offline */ } }
 
   // Validate the stored token on mount, then load the dashboard data.
   useEffect(() => {
@@ -51,7 +69,7 @@ export default function OperatorConsole({ onExit }) {
         const r = await authed('/operator/me');
         if (!r.ok) { logout(); return; }
         setOperator((await r.json()).operator);
-        loadStats(); loadOriginals(); loadPayouts();
+        loadStats(); loadOriginals(); loadPayouts(); loadAnns();
       } catch { /* gateway down */ }
     })();
   }, []); // eslint-disable-line
@@ -154,9 +172,9 @@ export default function OperatorConsole({ onExit }) {
       </div>
 
       <div className="op-tabs">
-        {['overview', 'originals', 'payouts', 'careers'].map((t) => (
+        {['overview', 'originals', 'payouts', 'announcements', 'careers'].map((t) => (
           <button key={t} className={`op-tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>
-            {t === 'overview' ? 'Overview' : t === 'originals' ? `Originals${reviewQueue.length ? ` (${reviewQueue.length})` : ''}` : t === 'payouts' ? `Payouts${(payouts?.length) ? ` (${payouts.length})` : ''}` : 'Careers'}
+            {t === 'overview' ? 'Overview' : t === 'originals' ? `Originals${reviewQueue.length ? ` (${reviewQueue.length})` : ''}` : t === 'payouts' ? `Payouts${(payouts?.length) ? ` (${payouts.length})` : ''}` : t === 'announcements' ? 'Announcements' : 'Careers'}
           </button>
         ))}
       </div>
@@ -249,6 +267,45 @@ export default function OperatorConsole({ onExit }) {
                   </div>
                 </div>
               ))}
+        </div>
+      )}
+
+      {tab === 'announcements' && (
+        <div className="op-section">
+          <h3>Announcements</h3>
+          <p className="admin-sub">Post a message learners see in-app on their next open — e.g. invite them to create a course and earn, or welcome back existing users.</p>
+          <form className="op-gen" onSubmit={postAnn}>
+            <input className="ask-input" placeholder="Title, e.g. Create a course on Efiko & earn" value={annForm.title} onChange={(e) => setAnnForm((f) => ({ ...f, title: e.target.value }))} disabled={busy} />
+            <textarea className="ask-input" rows={3} placeholder="Message — tell them what they get and why now." value={annForm.body} onChange={(e) => setAnnForm((f) => ({ ...f, body: e.target.value }))} disabled={busy} />
+            <div className="opp-form-row">
+              <input className="ask-input" placeholder="Button text (optional), e.g. Start creating" value={annForm.cta} onChange={(e) => setAnnForm((f) => ({ ...f, cta: e.target.value }))} disabled={busy} />
+              <select className="ask-input" value={annForm.ctaSection} onChange={(e) => setAnnForm((f) => ({ ...f, ctaSection: e.target.value }))} disabled={busy} aria-label="Button destination">
+                <option value="market">Creator / Marketplace</option>
+                <option value="teach">Teach</option>
+                <option value="courses">Courses</option>
+                <option value="learn">AI Tutor</option>
+                <option value="">No button</option>
+              </select>
+              <select className="ask-input" value={annForm.audience} onChange={(e) => setAnnForm((f) => ({ ...f, audience: e.target.value }))} disabled={busy} aria-label="Audience">
+                <option value="all">Everyone</option>
+                <option value="learner">Learners</option>
+                <option value="creator">Creators</option>
+                <option value="organization">Institutions</option>
+              </select>
+            </div>
+            <button className="admin-btn" type="submit" disabled={busy || !annForm.title.trim()}>Post announcement</button>
+          </form>
+          <div className="op-ann-list">
+            {anns.length === 0 ? <p className="admin-sub">No announcements yet.</p> : anns.map((a) => (
+              <div key={a.id} className={`op-ann${a.active ? '' : ' off'}`}>
+                <div className="op-ann-body"><strong>{a.title}</strong><span>{a.body}</span><em>{a.audience} · {a.active ? 'live' : 'hidden'}</em></div>
+                <div className="op-ann-actions">
+                  <button className="ghost" onClick={() => toggleAnn(a.id, !a.active)}>{a.active ? 'Hide' : 'Show'}</button>
+                  <button className="planner-del" onClick={() => deleteAnn(a.id)} aria-label="Delete">×</button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

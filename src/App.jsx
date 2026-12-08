@@ -39,6 +39,7 @@ import LiteSuggest from './components/LiteSuggest.jsx';
 import SyncStatus from './components/SyncStatus.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import InstallPrompt from './components/InstallPrompt.jsx';
+import AnnouncementBanner from './components/AnnouncementBanner.jsx';
 import TeachingBoard from './components/TeachingBoard.jsx';
 import { fetchTeachingSequence } from './whiteboard.js';
 import { effectiveMode } from './perfMode.js';
@@ -666,6 +667,7 @@ export default function App() {
         <Sidebar user={user} active={tsOpen ? 'thinkspace' : (view === 'library' ? section : null)} onSelect={(id) => { setNavOpen(false); if (id === 'thinkspace') setTsOpen((o) => !o); else goSection(id); }} onTeach={() => goSection('teach')} />
         {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
         <main className="app-main">
+          <AnnouncementBanner onGoSection={goSection} />
           <LiteSuggest />
           {error && <p className="error">{error}</p>}
           {view === 'ask' ? (
