@@ -6,6 +6,8 @@ import { fetchCredits } from '../aiClient.js';
 import { fetchGamifyStats } from '../gamify.js';
 import { fetchMyCertificates } from '../certificates.js';
 import { fetchReferral, inviteLink } from '../referral.js';
+import { updateProfile } from '../auth.js';
+import { segmentLabel } from '../segments.js';
 import ShareButton from './ShareButton.jsx';
 import { MODES, MODE_LABELS, usePerfMode } from '../perfMode.js';
 
@@ -36,11 +38,22 @@ function PerfModeCard() {
   );
 }
 
-export default function Settings({ user, onSignOut, onSignIn, onGoSection }) {
+export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUserUpdate }) {
   const [credits, setCredits] = useState(null);
   const [stats, setStats] = useState(null);
   const [certs, setCerts] = useState(null);
   const [ref, setRef] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(user?.name || '');
+  const [savingName, setSavingName] = useState(false);
+
+  async function saveName() {
+    const n = name.trim();
+    if (!n || n === user.name) { setEditing(false); return; }
+    setSavingName(true);
+    try { const u = await updateProfile({ name: n }); onUserUpdate?.(u); setEditing(false); }
+    catch { /* keep editing on failure */ } finally { setSavingName(false); }
+  }
 
   useEffect(() => {
     if (!user) return;
@@ -85,10 +98,21 @@ export default function Settings({ user, onSignOut, onSignIn, onGoSection }) {
       <div className="set-grid">
         <section className="set-card set-account">
           <div className="set-avatar">{(user.name || '?').slice(0, 1).toUpperCase()}</div>
-          <div>
-            <strong>{user.name}</strong>
+          <div className="set-account-body">
+            {editing ? (
+              <div className="set-name-edit">
+                <input className="ask-input" value={name} onChange={(e) => setName(e.target.value)} disabled={savingName} aria-label="Your name" maxLength={80} />
+                <button className="set-name-save" onClick={saveName} disabled={savingName}>{savingName ? '…' : 'Save'}</button>
+                <button className="set-name-cancel" onClick={() => { setName(user.name); setEditing(false); }} disabled={savingName}>Cancel</button>
+              </div>
+            ) : (
+              <strong className="set-name-row">{user.name} <button className="set-name-edit-btn" onClick={() => setEditing(true)} aria-label="Edit name">✏️</button></strong>
+            )}
             <span>{user.email}</span>
-            <span className="set-tier">{tier} plan</span>
+            <span className="set-badges">
+              {user.segment && <span className="set-seg-badge">{segmentLabel(user.segment)}</span>}
+              <span className="set-tier">{tier} plan</span>
+            </span>
           </div>
         </section>
 
@@ -118,6 +142,13 @@ export default function Settings({ user, onSignOut, onSignIn, onGoSection }) {
         </button>
 
         <PerfModeCard />
+
+        <section className="set-card">
+          <h3>💬 Help & support</h3>
+          <p className="set-sub">Questions or a problem? We're here to help.</p>
+          <p className="set-sub"><a className="footer-link" href="mailto:support@efikolearn.online">support@efikolearn.online</a></p>
+          <p className="set-sub"><a className="footer-link" href="/about/">About Efiko</a> · <a className="footer-link" href="/privacy/">Privacy</a></p>
+        </section>
       </div>
 
       <div className="set-actions">

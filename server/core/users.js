@@ -93,6 +93,15 @@ export async function setReferredBy(userId, referrerId) {
   return true;
 }
 
+// Update the learner's own editable profile fields (currently the display name).
+export async function updateProfile(userId, { name } = {}) {
+  const u = await getUser(userId);
+  if (!u) return null;
+  if (typeof name === 'string' && name.trim()) u.name = name.trim().slice(0, 80);
+  await kvPut(COLL, u.userId, u);
+  return u;
+}
+
 export async function authenticate(email, password) {
   const u = await findByEmail(email);
   if (!u || !verifyPassword(password, u.passwordHash)) return null;

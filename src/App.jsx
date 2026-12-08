@@ -577,7 +577,7 @@ export default function App() {
           <Library items={library} online={online} catalogSource={catalogSource} syncing={syncing} onOpen={openCapsule} onDownload={handleDownload} onRemove={handleRemove} onSync={handleSync} />
         </>);
       case 'settings':
-        return <Settings user={user} onSignOut={() => { authLogout(); setUser(null); }} onSignIn={() => setAuthOpen(true)} onGoSection={goSection} />;
+        return <Settings user={user} onSignOut={() => { authLogout(); setUser(null); }} onSignIn={() => setAuthOpen(true)} onGoSection={goSection} onUserUpdate={setUser} />;
       case 'teach': {
         const org = can(user, 'manage_institution');
         return (<div className="teach-page">

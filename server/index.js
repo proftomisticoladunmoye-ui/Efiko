@@ -16,7 +16,7 @@ import { evaluateTeachBack as evaluateWhiteboardTeachBack } from './core/ai/teac
 import { getClient, FAST_MODEL } from './core/ai/client.js';
 import { generateLesson, isConfigured as alweAuthorConfigured } from './core/alwe/sceneGenerator.js';
 import { addAlweLesson, getAlweLesson, listAlweLessons } from './core/alwe/lessons.js';
-import { createUser, authenticate, getUser, publicUser, countUsers, findByRefCode, ensureRefCode, setReferredBy } from './core/users.js';
+import { createUser, authenticate, getUser, publicUser, countUsers, findByRefCode, ensureRefCode, setReferredBy, updateProfile } from './core/users.js';
 import { listCourses, getCourse, courseIdOf } from './core/courses.js';
 import { recordProgress, progressForUsers, getProgress, listProgress } from './core/progress.js';
 import { issueCertificate, listCertificates, verifyBySerial, countCertificates } from './core/certificates.js';
@@ -1091,6 +1091,15 @@ const server = createServer(async (req, res) => {
     const u = await authedUser(req);
     if (!u) return json(res, 401, { error: 'unauthorized' });
     return json(res, 200, { user: publicUser(u) });
+  }
+  // Update the signed-in learner's own profile (display name).
+  if (req.method === 'POST' && url.pathname === '/auth/profile') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'unauthorized' });
+    const { name } = await readBody(req);
+    const updated = await updateProfile(u.userId, { name });
+    if (!updated) return json(res, 404, { error: 'account not found' });
+    return json(res, 200, { user: publicUser(updated) });
   }
   // Referral: the signed-in user's invite code + how many friends have joined via it.
   if (req.method === 'GET' && url.pathname === '/referral') {

@@ -49,4 +49,16 @@ export async function me() {
   }
 }
 
+// Update the signed-in learner's own profile (display name). Returns the updated user.
+export async function updateProfile({ name }) {
+  const r = await fetch(`${GATEWAY}/auth/profile`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+    body: JSON.stringify({ name })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `request failed (${r.status})`);
+  return d.user;
+}
+
 export function logout() { setToken(''); }
