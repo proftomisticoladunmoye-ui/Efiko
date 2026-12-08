@@ -1361,3 +1361,30 @@ button.set-link:hover { border-color: var(--brand-2); }
   .cs-perf-row { grid-template-columns: 1fr auto 28px; grid-template-areas: "title sales del" "price net del"; row-gap: 2px; }
   .cs-perf-title { grid-area: title; } .cs-perf-price { grid-area: price; } .cs-perf-sales { grid-area: sales; } .cs-perf-net { grid-area: net; text-align: right; } .cs-perf-row .planner-del { grid-area: del; }
 }
+
+/* ============ Dashboard KPIs + goals + recommended (brand mockup) ============ */
+.dash-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 4px 0 16px; }
+.dash-kpi { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; cursor: pointer; text-align: left; }
+.dash-kpi-ico { font-size: 20px; }
+.dash-kpi-n { font-size: 26px; font-weight: 800; color: var(--brand); font-family: 'Poppins','Inter',sans-serif; line-height: 1.1; }
+.dash-kpi-l { font-size: 12px; color: var(--muted); }
+.dash-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 4px; align-items: start; }
+.dash-goals { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.dash-goals-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.dash-goals-head h3 { margin: 0; font-size: 15px; }
+.dash-ring { --pct: 0; width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--brand) calc(var(--pct) * 1%), var(--line) 0); }
+.dash-ring span { width: 36px; height: 36px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--brand); }
+.dash-goals-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dash-goal { display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
+.dash-goal input { width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
+.dash-goal span.done { text-decoration: line-through; color: var(--muted); }
+.dash-section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.dash-section-head h3 { margin: 0; }
+.dash-see { background: none; border: 0; color: var(--brand); font-size: 13px; font-weight: 600; cursor: pointer; }
+.dash-rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.dash-rec { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; cursor: pointer; text-align: left; }
+.dash-rec-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(34,197,94,.14); color: var(--brand); font-size: 13px; margin-bottom: 4px; }
+.dash-rec strong { font-size: 15px; }
+.dash-rec em { font-style: normal; font-size: 12px; color: var(--muted); }
+@media (max-width: 760px) { .dash-kpis { grid-template-columns: 1fr 1fr; } .dash-two { grid-template-columns: 1fr; } }
