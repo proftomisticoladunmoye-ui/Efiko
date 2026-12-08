@@ -21,6 +21,7 @@ import MyWork from './components/MyWork.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
 import Certificates from './components/Certificates.jsx';
 import Achievements from './components/Achievements.jsx';
+import Assessments from './components/Assessments.jsx';
 import StudyPlanner from './components/StudyPlanner.jsx';
 import Career from './components/Career.jsx';
 import Community from './components/Community.jsx';
@@ -554,10 +555,7 @@ export default function App() {
       case 'whiteboard':
         return (<Courses onOpenCapsule={openCapsule} enrolledIds={enrolledIds} onEnrol={enrolAction} signedIn={!!user} adaptiveOnly heading="🎨 Adaptive Whiteboard Lessons" onGoSection={goSection} />);
       case 'assessments':
-        return (<>
-          <SectionHead title="Assessments" sub="Your quiz performance and exam readiness." />
-          <ExamReadiness readiness={readiness} />
-        </>);
+        return <Assessments readiness={readiness} onOpenCapsule={openCapsule} onGoSection={goSection} />;
       case 'planner':
         return user ? <StudyPlanner /> : <SignInPrompt onSignIn={() => setAuthOpen(true)} what="plan and track your study" />;
       case 'career':
