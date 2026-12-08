@@ -1482,3 +1482,30 @@ button.set-link:hover { border-color: var(--brand-2); }
 .op-ann-body span { font-size: 13px; color: var(--muted); }
 .op-ann-body em { font-style: normal; font-size: 11px; color: var(--muted); text-transform: capitalize; }
 .op-ann-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+
+/* ============ Pricing page (Billing Phase 2) ============ */
+.lp-nav-link-btn { background: none; border: 0; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; padding: 0; }
+.lp-nav-link-btn:hover { color: var(--text); }
+.pricing { max-width: 1100px; margin: 0 auto; }
+.pricing-head { text-align: center; margin-bottom: 20px; }
+.pricing-head h2 { font-size: clamp(22px, 3vw, 32px); margin: 0 0 6px; }
+.pricing-toggle { display: inline-flex; gap: 4px; background: var(--field); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin-top: 14px; }
+.pt-opt { background: transparent; border: 0; border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.pt-opt.on { background: var(--brand); color: var(--brand-ink); }
+.pt-save { font-size: 11px; background: var(--accent-yellow); color: #111827; border-radius: 999px; padding: 1px 7px; font-weight: 700; }
+.pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: start; }
+.plan-card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 18px; display: flex; flex-direction: column; }
+.plan-card.popular { border-color: var(--brand); box-shadow: 0 12px 34px rgba(14,122,56,.14); }
+.plan-ribbon { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--brand); color: var(--brand-ink); font-size: 11px; font-weight: 700; padding: 3px 12px; border-radius: 999px; white-space: nowrap; }
+.plan-name { font-size: 17px; margin: 0 0 2px; }
+.plan-tagline { font-size: 13px; color: var(--muted); margin: 0 0 12px; min-height: 34px; }
+.plan-price { display: flex; align-items: baseline; gap: 4px; }
+.plan-price strong { font-size: 28px; font-family: 'Poppins','Inter',sans-serif; color: var(--brand); }
+.plan-price span { font-size: 13px; color: var(--muted); }
+.plan-permo { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+.plan-cta { margin: 14px 0; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.plan-cta.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.plan-cta:hover { border-color: var(--brand-2); }
+.plan-features { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.plan-features li { font-size: 13px; color: var(--text); line-height: 1.4; }
+.pricing-note { text-align: center; color: var(--muted); font-size: 13px; margin: 22px auto 0; max-width: 640px; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }

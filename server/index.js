@@ -52,6 +52,7 @@ import { verifyToken, verifyPassword, signToken } from './core/auth.js';
 import { createInstitution, findByEmail, getOrg, updateBranding, getBranding, publicOrg, seedFromEnv } from './core/institutions.js';
 import { createOperator, findByEmail as findOperatorByEmail, getOperator, countOperators, publicOperator, seedFromEnv as seedOperatorFromEnv } from './core/operators.js';
 import { createAnnouncement, listAnnouncements, setAnnouncementActive, deleteAnnouncement, activeAnnouncementsFor } from './core/announcements.js';
+import { getPublicPlans } from './core/plans.js';
 
 const PORT = process.env.PORT || 4100;
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'Efiko-verify';
@@ -1150,6 +1151,12 @@ const server = createServer(async (req, res) => {
   // --- EFIKO platform operator (you) — real account login + owner dashboard ---
   // Create an operator. Gated by an existing operator OR the master key (bootstrap). The very
   // first operator is normally seeded from OPERATOR_EMAIL/OPERATOR_PASSWORD on startup.
+  // Subscription plans for the public pricing page (Billing Phase 2). Prices come from the
+  // server, never the client.
+  if (req.method === 'GET' && url.pathname === '/plans') {
+    return json(res, 200, { plans: await getPublicPlans() });
+  }
+
   // Announcements a learner sees in-app (audience-filtered by their account type). Public:
   // visitors see 'all'-audience items only.
   if (req.method === 'GET' && url.pathname === '/announcements') {

@@ -30,8 +30,10 @@ export default defineConfig({
         // App shell precache — the foundation of Offline Mode (0 MB).
         // Keep it lean: the large 512px install icons are fetched on demand by the
         // browser at install time, so we exclude them from the first-load precache.
-        globPatterns: ['**/*.{js,css,html,svg,png}'],
-        globIgnores: ['**/icon-512.png', '**/icon-maskable-512.png'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp}'],
+        // Keep the precache lean: the large install icons are fetched on demand, and any
+        // oversized marketing image (e.g. a raw hero PNG) is served normally, never precached.
+        globIgnores: ['**/icon-512.png', '**/icon-maskable-512.png', '**/*.jpg', '**/Smiling Student*.png'],
         navigateFallback: '/index.html',
         // Public SEO landing pages are real static documents, not the SPA shell — let the
         // browser load them from the network instead of the app-shell fallback.

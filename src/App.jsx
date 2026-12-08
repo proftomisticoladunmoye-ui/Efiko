@@ -22,6 +22,7 @@ import AuthPanel from './components/AuthPanel.jsx';
 import Certificates from './components/Certificates.jsx';
 import Achievements from './components/Achievements.jsx';
 import Assessments from './components/Assessments.jsx';
+import Pricing from './components/Pricing.jsx';
 import StudyPlanner from './components/StudyPlanner.jsx';
 import Career from './components/Career.jsx';
 import Community from './components/Community.jsx';
@@ -558,6 +559,8 @@ export default function App() {
         return (<Courses onOpenCapsule={openCapsule} enrolledIds={enrolledIds} onEnrol={enrolAction} signedIn={!!user} adaptiveOnly heading="🎨 Adaptive Whiteboard Lessons" onGoSection={goSection} />);
       case 'assessments':
         return <Assessments readiness={readiness} onOpenCapsule={openCapsule} onGoSection={goSection} />;
+      case 'pricing':
+        return <Pricing user={user} onStart={() => (user ? goSection('home') : openAuth('signup'))} onChoose={(id) => { try { localStorage.setItem('efiko-plan', id); } catch { /* ignore */ } openAuth('signup'); }} />;
       case 'planner':
         return user ? <StudyPlanner /> : <SignInPrompt onSignIn={() => setAuthOpen(true)} what="plan and track your study" />;
       case 'career':
@@ -627,6 +630,7 @@ export default function App() {
           onSelectSegment={chooseSegment}
           onAsk={(topic) => { enterApp(); handleAsk(topic); }}
           onExplore={(sec) => { enterApp(); goSection(sec); }}
+          onPricing={() => { enterApp(); goSection('pricing'); }}
         />
         {authOpen && (
           <AuthPanel

@@ -27,7 +27,7 @@ const LOOP = [
   { k: 'Teach back', icon: '💬' }
 ];
 
-export default function Landing({ onGetStarted, onSignIn, onAsk, onExplore, onSelectSegment }) {
+export default function Landing({ onGetStarted, onSignIn, onAsk, onExplore, onSelectSegment, onPricing }) {
   const [stats, setStats] = useState(null);
   const [q, setQ] = useState('');
   const { effective } = usePerfMode();
@@ -53,6 +53,7 @@ export default function Landing({ onGetStarted, onSignIn, onAsk, onExplore, onSe
           <a href="#lp-features">Features</a>
           <a href="#lp-segments">Who it's for</a>
           <a href="#lp-offline">Offline</a>
+          <button type="button" className="lp-nav-link-btn" onClick={onPricing}>Pricing</button>
         </nav>
         <div className="lp-nav-cta">
           <button className="lp-btn-ghost" onClick={onSignIn}>Sign in</button>

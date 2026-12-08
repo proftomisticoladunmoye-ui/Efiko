@@ -136,6 +136,11 @@ export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUse
           <p className="set-sub">View & verify your certificates →</p>
         </button>
 
+        <button className="set-card set-link" onClick={() => onGoSection('pricing')}>
+          <h3>💳 Subscription & plans</h3>
+          <p className="set-sub">You're on the <strong>{tier}</strong> plan. See plans & upgrade →</p>
+        </button>
+
         <button className="set-card set-link" onClick={() => onGoSection('library')}>
           <h3>📥 Offline & downloads</h3>
           <p className="set-sub">Manage downloaded lessons for offline learning →</p>
