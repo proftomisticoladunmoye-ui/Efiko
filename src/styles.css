@@ -1518,3 +1518,13 @@ button.set-link:hover { border-color: var(--brand-2); }
 .sub-strip-meta { font-size: 12px; color: var(--muted); }
 .sub-strip-cancel { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; flex: none; }
 .sub-strip-cancel:hover { border-color: var(--bad); color: var(--bad); }
+
+/* ============ Reconnect / Wi-Fi download nudge ============ */
+.reconnect-nudge { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, rgba(34,197,94,.14), var(--card)); border: 1px solid var(--brand-2); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+.rn-ico { font-size: 20px; flex: none; }
+.rn-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rn-body strong { font-size: 14px; }
+.rn-body span { font-size: 12px; color: var(--muted); }
+.rn-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.rn-yes { background: var(--brand); color: var(--brand-ink); border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.rn-no { background: transparent; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px; }

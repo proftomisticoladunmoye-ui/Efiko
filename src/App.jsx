@@ -41,6 +41,7 @@ import SyncStatus from './components/SyncStatus.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import InstallPrompt from './components/InstallPrompt.jsx';
 import AnnouncementBanner from './components/AnnouncementBanner.jsx';
+import ReconnectNudge from './components/ReconnectNudge.jsx';
 import TeachingBoard from './components/TeachingBoard.jsx';
 import { fetchTeachingSequence } from './whiteboard.js';
 import { effectiveMode } from './perfMode.js';
@@ -672,6 +673,7 @@ export default function App() {
         {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
         <main className="app-main">
           <AnnouncementBanner onGoSection={goSection} />
+          <ReconnectNudge onGoSection={goSection} />
           <LiteSuggest />
           {error && <p className="error">{error}</p>}
           {view === 'ask' ? (
