@@ -1419,3 +1419,20 @@ button.set-link:hover { border-color: var(--brand-2); }
 .set-name-cancel { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 8px 10px; cursor: pointer; font-size: 13px; }
 .set-badges { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
 .set-seg-badge { font-size: 11px; font-weight: 700; color: var(--brand); background: rgba(34,197,94,.14); border: 1px solid var(--brand-2); border-radius: 999px; padding: 2px 8px; }
+
+/* ============ Mobile bottom navigation (brand mockup / brief §6) ============ */
+.bottomnav { display: none; }
+@media (max-width: 760px) {
+  .bottomnav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    background: var(--card); border-top: 1px solid var(--line);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 16px rgba(0,0,0,.06);
+  }
+  .bn-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; color: var(--muted); font-size: 11px; cursor: pointer; padding: 4px 2px; border-radius: 10px; }
+  .bn-ico { font-size: 19px; line-height: 1; }
+  .bn-item.on { color: var(--brand); font-weight: 600; }
+  /* keep content clear of the bar + the Lite banner */
+  .app.shell .app-main { padding-bottom: 76px; }
+  .app-footer { margin-bottom: 60px; }
+}
