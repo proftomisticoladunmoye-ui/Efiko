@@ -21,7 +21,8 @@ import { listCourses, getCourse, courseIdOf } from './core/courses.js';
 import { recordProgress, progressForUsers, getProgress, listProgress } from './core/progress.js';
 import { issueCertificate, listCertificates, verifyBySerial, countCertificates } from './core/certificates.js';
 import { createDiscussion, listDiscussions, getDiscussion, addMessage, touchDiscussion, recentMessages, addResource } from './core/thinkspace.js';
-import { getCredits, spend, dailyGrant } from './core/credits.js';
+import { getCredits, spend, costOf } from './core/credits.js';
+import { getWallet, ledger as creditLedger, refund as refundCredits, getCosts, saveCosts, credit as grantCredits } from './core/wallet.js';
 import { addTask, listTasks, toggleTask, deleteTask } from './core/planner.js';
 import { generateCourse, evaluateTeachBack } from './core/originals/generator.js';
 import { saveOriginal, getOriginal, listOriginals, setStatus, updateOriginal, deleteOriginal } from './core/originals/store.js';
@@ -41,7 +42,7 @@ import { createCohort, getCohort, getCohortByCode, listCohortsByOrg } from './co
 import { registerCapsule } from './core/content.js';
 import { getVoiceAudio, attachVoice, isConfigured as voiceConfigured } from './core/voice/voiceTutor.js';
 import { synthesize as ttsSynthesize } from './core/voice/tts.js';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { fetchMediaBase64 } from './channels/whatsapp/transport.js';
 import { renderSms } from './channels/sms/render.js';
 import { sendSms, smsLive } from './channels/sms/transport.js';
@@ -138,17 +139,19 @@ function rateLimited(req, bucket, limit) {
 }
 function genQuotaExceeded(req) { return rateLimited(req, 'gen', DAILY_GEN_LIMIT); }
 
-// AI Credits (R3). Signed-in users spend per-user daily credits; anonymous visitors fall
-// back to the per-IP rate limiter. Returns { ok, status?, error? }. Never blocks non-AI use.
-const CREDIT_COST_GEN = Number(process.env.CREDIT_COST_GEN || 15);
-const CREDIT_COST_ASSIST = Number(process.env.CREDIT_COST_ASSIST || 3);
+// AI Credits (Phase 3). Signed-in users spend from their monthly Efiko Credits wallet; anonymous
+// visitors fall back to the per-IP rate limiter. Returns { ok, status?, error?, userId?, key? } —
+// the idempotency key lets an endpoint refund the charge if the AI op fails before delivering.
+// 'gen' (whiteboard/full lesson) and 'assist' (ask/chat/teach-back) map to configurable costs.
 async function chargeAI(req, kind) {
-  const cost = kind === 'gen' ? CREDIT_COST_GEN : CREDIT_COST_ASSIST;
+  const operation = kind === 'gen' ? 'generation' : 'assist';
+  const cost = await costOf(operation);
   const user = await authedUser(req);
   if (user) {
-    const r = await spend(user.userId, cost);
-    if (r.ok) return { ok: true };
-    return { ok: false, status: 402, error: "You've used today's AI credits. Downloaded lessons still work — credits refresh tomorrow." };
+    const key = `ai_${randomUUID()}`;
+    const r = await spend(user.userId, cost, { operation, idempotencyKey: key });
+    if (r.ok) return { ok: true, userId: user.userId, key, cost };
+    return { ok: false, status: 402, error: "You've used your Efiko Credits for now — they refresh with your plan. Downloaded lessons still work offline." };
   }
   const limit = kind === 'gen' ? DAILY_GEN_LIMIT : DAILY_ASSIST_LIMIT;
   if (rateLimited(req, kind, limit)) return { ok: false, status: 429, error: 'Daily AI limit reached. Sign in for your own daily credits, or try again tomorrow.' };
@@ -1112,12 +1115,36 @@ const server = createServer(async (req, res) => {
     const stats = await gamifyStats(u.userId);
     return json(res, 200, { code, count: stats.referrals || 0, xpPerReferral: 40 });
   }
-  // AI Credits balance for the meter (R3).
+  // Efiko Credits balance for the meter (Phase 3: monthly wallet).
   if (req.method === 'GET' && url.pathname === '/credits') {
     const u = await authedUser(req);
-    if (!u) return json(res, 200, { credits: null }); // visitors: no per-user credits
+    if (!u) return json(res, 200, { credits: null }); // visitors: no per-user wallet
     const c = await getCredits(u.userId);
-    return json(res, 200, { credits: { balance: c.balance, tier: c.tier, dailyGrant: dailyGrant(c.tier) } });
+    return json(res, 200, { credits: { balance: c.balance, tier: c.tier, allocation: c.allocation, dailyGrant: c.allocation, buckets: c.buckets } });
+  }
+  // Full wallet + transaction ledger for the Credits page.
+  if (req.method === 'GET' && url.pathname === '/credits/wallet') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'unauthorized' });
+    const [wallet, costs, history] = await Promise.all([getWallet(u.userId), getCosts(), creditLedger(u.userId, 60)]);
+    return json(res, 200, { wallet, costs, ledger: history });
+  }
+  // Operator: view / update the configurable per-operation credit costs.
+  if (req.method === 'GET' && url.pathname === '/operator/credit-costs') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    return json(res, 200, { costs: await getCosts() });
+  }
+  if (req.method === 'POST' && url.pathname === '/operator/credit-costs') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const { costs } = await readBody(req);
+    return json(res, 200, { costs: await saveCosts(costs || {}) });
+  }
+  // Operator: grant promotional / admin credits to a user (audited in the ledger).
+  if (req.method === 'POST' && url.pathname === '/operator/grant-credits') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const { userId, amount, bucket = 'promotional' } = await readBody(req);
+    if (!userId || !(Number(amount) > 0)) return json(res, 400, { error: 'userId and a positive amount are required' });
+    return json(res, 200, { wallet: await grantCredits(userId, Number(amount), { bucket, source: bucket === 'promotional' ? 'promo' : 'admin', operation: 'grant' }) });
   }
 
   // --- Institution accounts + white-label branding (Phase B) ---
@@ -1332,14 +1359,15 @@ const server = createServer(async (req, res) => {
   // `lite` requests the low-data fidelity (fewer, smaller steps) for poor connections.
   if (req.method === 'POST' && url.pathname === '/whiteboard/teach') {
     if (!aiConfigured()) return json(res, 503, { error: 'AI not configured' });
-    { const ch = await chargeAI(req, 'gen'); if (!ch.ok) return json(res, ch.status, { error: ch.error }); }
+    const ch = await chargeAI(req, 'gen'); if (!ch.ok) return json(res, ch.status, { error: ch.error });
     const { topic, lite } = await readBody(req);
-    if (!topic || !String(topic).trim()) return json(res, 400, { error: 'topic is required' });
+    if (!topic || !String(topic).trim()) { if (ch.userId) await refundCredits(ch.userId, ch.key); return json(res, 400, { error: 'topic is required' }); }
     try {
       const sequence = await generateTeachingSequence({ topic, lite: !!lite });
-      if (!sequence) return json(res, 502, { error: 'The whiteboard tutor could not build that lesson. Try rephrasing.' });
+      if (!sequence) { if (ch.userId) await refundCredits(ch.userId, ch.key); return json(res, 502, { error: 'The whiteboard tutor could not build that lesson. Try rephrasing.' }); }
       return json(res, 200, { sequence });
     } catch (e) {
+      if (ch.userId) await refundCredits(ch.userId, ch.key);
       return json(res, 502, { error: e.message });
     }
   }
@@ -1457,16 +1485,17 @@ In 3-4 short sentences, give feedback: first what they got right, then the most 
   // — the PWA, WhatsApp, or any client can call this and render the LearningResponse.
   if (req.method === 'POST' && url.pathname === '/lessons/generate') {
     if (!aiConfigured()) return json(res, 503, { error: 'AI not configured (set ANTHROPIC_API_KEY)' });
-    { const ch = await chargeAI(req, 'gen'); if (!ch.ok) return json(res, ch.status, { error: ch.error }); }
+    const ch = await chargeAI(req, 'gen'); if (!ch.ok) return json(res, ch.status, { error: ch.error });
     const { university, course, topic } = await readBody(req);
-    if (!topic) return json(res, 400, { error: 'topic is required' });
+    if (!topic) { if (ch.userId) await refundCredits(ch.userId, ch.key); return json(res, 400, { error: 'topic is required' }); }
     try {
       const capsule = await generateCapsule({ university, course, topic });
-      if (!capsule) return json(res, 502, { error: 'generation returned no capsule' });
+      if (!capsule) { if (ch.userId) await refundCredits(ch.userId, ch.key); return json(res, 502, { error: 'generation returned no capsule' }); }
       registerCapsule(capsule);
       attachVoice(capsule, selfBase(req)); // wire the voice note URL when TTS is on
       return json(res, 200, { capsule });
     } catch (e) {
+      if (ch.userId) await refundCredits(ch.userId, ch.key);
       return json(res, 502, { error: 'generation failed', detail: e.message });
     }
   }

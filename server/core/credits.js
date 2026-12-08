@@ -1,44 +1,26 @@
-// EFIKO — AI Credits (V2 R3). A per-user daily allowance for AI actions, refreshing each
-// day by tier. Only *live AI* costs credits; downloaded lessons/whiteboards/courses always
-// work. Anonymous visitors fall back to the per-IP rate limiter. See EFIKO-V2-REORGANIZATION §"AI Credits".
-import { kvGet, kvPut } from './kv.js';
+// EFIKO — AI Credits (Phase 3: thin compatibility layer over the monthly wallet). The old daily
+// allowance is gone; credits now live in the ledger-backed wallet (server/core/wallet.js) with
+// monthly allocation by plan. These wrappers keep the existing callers (chargeAI, /credits)
+// working unchanged while the real logic lives in the wallet. Visitors still use the IP rate
+// limiter (no wallet).
+import { getWallet, charge, costOf } from './wallet.js';
 
-const COLL = 'credits';
-const GRANTS = {
-  free: Number(process.env.CREDITS_FREE_DAILY || 100),
-  premium: Number(process.env.CREDITS_PREMIUM_DAILY || 500),
-  lecturer: Number(process.env.CREDITS_LECTURER_DAILY || 1000)
-};
-const today = () => new Date().toISOString().slice(0, 10);
-export const dailyGrant = (tier) => GRANTS[tier] ?? GRANTS.free;
-
-/** Current credit state, refreshed to the daily grant if a new day has started. */
+/** Current credit state for the UI meter. balance = spendable now; allocation = monthly grant. */
 export async function getCredits(userId) {
-  let c = await kvGet(COLL, userId);
-  if (!c) c = { userId, tier: 'free', balance: dailyGrant('free'), refreshedAt: today() };
-  if (c.refreshedAt !== today()) {
-    c.balance = dailyGrant(c.tier);
-    c.refreshedAt = today();
-    await kvPut(COLL, userId, c);
-  }
-  return c;
+  const w = await getWallet(userId);
+  return {
+    balance: w.available,
+    tier: w.planId,
+    allocation: w.allocation,
+    dailyGrant: w.allocation, // legacy field name the meter still reads; now the monthly allocation
+    buckets: { subscription: w.subscription, promotional: w.promotional, purchased: w.purchased, admin: w.admin }
+  };
 }
 
-/** Deduct `cost` if affordable. Returns { ok, balance, tier, dailyGrant }. */
-export async function spend(userId, cost) {
-  const c = await getCredits(userId);
-  const grant = dailyGrant(c.tier);
-  if (c.balance < cost) return { ok: false, balance: c.balance, tier: c.tier, dailyGrant: grant };
-  c.balance -= cost;
-  await kvPut(COLL, userId, c);
-  return { ok: true, balance: c.balance, tier: c.tier, dailyGrant: grant };
+/** Deduct `cost` for an operation. Returns { ok, balance, error? }. */
+export async function spend(userId, cost, meta = {}) {
+  const r = await charge(userId, cost, meta);
+  return { ok: r.ok, balance: r.available, error: r.error };
 }
 
-/** Set a user's tier (monetisation / admin). Resets balance to the new grant. */
-export async function setTier(userId, tier) {
-  const c = await getCredits(userId);
-  c.tier = tier;
-  c.balance = dailyGrant(tier);
-  await kvPut(COLL, userId, c);
-  return c;
-}
+export { costOf };
