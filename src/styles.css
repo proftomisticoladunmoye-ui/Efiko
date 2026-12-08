@@ -1448,3 +1448,19 @@ button.set-link:hover { border-color: var(--brand-2); }
 .asmt-card-title { font-size: 15px; }
 .asmt-card-meta { font-style: normal; font-size: 12px; color: var(--muted); }
 .asmt-start { margin-top: 10px; align-self: flex-start; background: var(--brand); color: var(--brand-ink); border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+/* ============ PWA install prompt (mobile/tablet) ============ */
+.install-prompt {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 70;
+  display: flex; align-items: center; gap: 12px; max-width: 520px; margin: 0 auto;
+  background: var(--card); border: 1px solid var(--brand-2); border-radius: 16px;
+  padding: 12px 14px; box-shadow: 0 12px 34px rgba(14,122,56,.18), 0 2px 8px rgba(0,0,0,.08);
+}
+.install-logo { width: 40px; height: 40px; flex: none; border-radius: 10px; }
+.install-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.install-body strong { font-size: 14px; }
+.install-body span { font-size: 12px; color: var(--muted); }
+.install-actions { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.install-yes { background: var(--brand); color: var(--brand-ink); border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.install-no { background: transparent; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px; }
+@media (max-width: 760px) { .install-prompt { bottom: 70px; } } /* sit above the bottom nav */

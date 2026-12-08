@@ -10,6 +10,18 @@ import './styles.css';
 // smart mode in step with the live network.
 initPerfMode();
 
+// Capture the PWA install opportunity early — the browser fires beforeinstallprompt once, often
+// before React mounts. Stash it for the in-app Install prompt to use later.
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  window.__efikoInstall = e;
+  window.dispatchEvent(new Event('efiko-installable'));
+});
+window.addEventListener('appinstalled', () => {
+  window.__efikoInstall = null;
+  window.dispatchEvent(new Event('efiko-installed'));
+});
+
 // Register the service worker (Workbox app-shell precache → Offline Mode).
 registerSW({ immediate: true });
 
