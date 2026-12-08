@@ -15,7 +15,7 @@ const NAV = [
   { id: 'career', label: 'Career', icon: '🚀' },
   { id: 'community', label: 'Community', icon: '👥' },
   { id: 'market', label: 'Marketplace', icon: '🛒' },
-  { id: 'certificates', label: 'Certificates', icon: '🎓' },
+  { id: 'certificates', label: 'Achievements', icon: '🏆' },
   { id: 'library', label: 'Library', icon: '📥' }
 ];
 

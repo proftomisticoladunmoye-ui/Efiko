@@ -20,6 +20,7 @@ import ThinkSpace from './components/ThinkSpace.jsx';
 import MyWork from './components/MyWork.jsx';
 import AuthPanel from './components/AuthPanel.jsx';
 import Certificates from './components/Certificates.jsx';
+import Achievements from './components/Achievements.jsx';
 import StudyPlanner from './components/StudyPlanner.jsx';
 import Career from './components/Career.jsx';
 import Community from './components/Community.jsx';
@@ -565,7 +566,7 @@ export default function App() {
       case 'market':
         return <Marketplace signedIn={!!user} onSignIn={() => setAuthOpen(true)} onGoSection={goSection} onOpenOriginal={openOriginal} user={user} startInSell={marketSell} />;
       case 'certificates':
-        return user ? <Certificates /> : <SignInPrompt onSignIn={() => setAuthOpen(true)} what="see and claim your certificates" />;
+        return user ? <Achievements /> : <SignInPrompt onSignIn={() => setAuthOpen(true)} what="see your achievements and certificates" />;
       case 'library':
         return (<>
           <SectionHead title="Library" sub="Your work and everything you've downloaded — available offline." />
