@@ -1264,8 +1264,9 @@ button.set-link:hover { border-color: var(--brand-2); }
 :root[data-mode="lite"] .lp-offline,
 :root[data-mode="lite"] .lp-cta { background: var(--card) !important; }
 :root[data-mode="lite"] .set-avatar { background: var(--brand) !important; }
-/* Drop purely decorative art if any slips through the JS guard */
-:root[data-mode="lite"] .lp-hero-art { display: none !important; }
+/* The landing hero photo always shows (brand first impression); only the floating SVG card is
+   dropped in Lite. */
+:root[data-mode="lite"] .lp-hero-float { display: none !important; }
 
 /* ============ Offline sync status (R8) ============ */
 .sync-status { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; font-size: 13px; background: var(--card); }
