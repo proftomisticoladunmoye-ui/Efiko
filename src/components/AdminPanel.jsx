@@ -53,6 +53,24 @@ export default function AdminPanel({ onBack }) {
   const [msg, setMsg] = useState(null);
   const [err, setErr] = useState(null);
   const fileRef = useRef(null);
+  const [seats, setSeats] = useState(null);     // { enrolCode, seatLimit, seatsUsed, members }
+  const [stats, setStats] = useState(null);     // institution analytics
+  const [bulk, setBulk] = useState('');
+  const [seatMsg, setSeatMsg] = useState(null);
+
+  const api = (path, opts = {}) => fetch(`${GATEWAY}${path}`, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
+  async function loadSeats() {
+    try { const [s, a] = await Promise.all([api('/admin/seats'), api('/admin/analytics')]); if (s.ok) setSeats(await s.json()); if (a.ok) setStats((await a.json()).analytics); } catch { /* offline */ }
+  }
+  async function saveSeatLimit(v) { try { await api('/admin/seats/limit', { method: 'POST', body: JSON.stringify({ seatLimit: v }) }); await loadSeats(); } catch { /* ignore */ } }
+  async function doBulk() {
+    const emails = bulk.split(/[\s,;]+/).filter(Boolean);
+    if (!emails.length) return;
+    setBusy(true); setSeatMsg(null);
+    try { const r = await api('/admin/members/bulk', { method: 'POST', body: JSON.stringify({ emails }) }); const d = await r.json(); setSeatMsg(`✓ ${d.added} added, ${d.invited} invited${d.failed?.length ? `, ${d.failed.length} failed` : ''}.`); setBulk(''); await loadSeats(); }
+    catch { setSeatMsg('Could not enrol those emails.'); } finally { setBusy(false); }
+  }
+  async function removeMem(userId) { setSeats((s) => ({ ...s, members: s.members.filter((m) => m.userId !== userId), seatsUsed: s.seatsUsed - 1 })); try { await api('/admin/members/remove', { method: 'POST', body: JSON.stringify({ userId }) }); } catch { /* ignore */ } }
 
   async function onLogoFile(e) {
     const file = e.target.files?.[0];
@@ -77,6 +95,7 @@ export default function AdminPanel({ onBack }) {
         const d = await r.json();
         setOrg(d.org);
         setForm(brandingForm(d.org));
+        loadSeats();
       } catch { /* gateway down */ }
     })();
   }, []); // eslint-disable-line
@@ -99,6 +118,7 @@ export default function AdminPanel({ onBack }) {
       if (!r.ok) throw new Error(d.error || 'Login failed');
       localStorage.setItem(TOKEN_KEY, d.token);
       setToken(d.token); setOrg(d.org); setForm(brandingForm(d.org));
+      setTimeout(loadSeats, 0);
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   }
 
@@ -178,6 +198,39 @@ export default function AdminPanel({ onBack }) {
           {msg && <p className="studio-msg">{msg}</p>}
           {err && <p className="error">{err}</p>}
           <p className="admin-sub">Your students' link: <code>?org={org.orgId}</code></p>
+
+          {/* Seats, members & analytics */}
+          <h3 className="admin-h3">Students &amp; seats</h3>
+          {stats && (
+            <div className="inst-stats">
+              <div className="inst-stat"><span className="inst-stat-n">{stats.learners}</span><span className="inst-stat-l">learners{stats.seatLimit ? ` / ${stats.seatLimit} seats` : ''}</span></div>
+              <div className="inst-stat"><span className="inst-stat-n">{stats.active}</span><span className="inst-stat-l">active (14d)</span></div>
+              <div className="inst-stat"><span className="inst-stat-n">{stats.completionRate}%</span><span className="inst-stat-l">completion</span></div>
+              <div className="inst-stat"><span className="inst-stat-n">{stats.quizzes}</span><span className="inst-stat-l">quizzes taken</span></div>
+            </div>
+          )}
+          {seats && (
+            <>
+              <div className="inst-code-row">
+                <div>Join code: <strong className="inst-code">{seats.enrolCode}</strong> <span className="admin-sub">students enter this to join ({seats.seatsUsed}{seats.seatLimit ? ` / ${seats.seatLimit}` : ''} used)</span></div>
+              </div>
+              <label className="studio-field">Seat limit (0 = unlimited)
+                <input className="ask-input" type="number" min="0" defaultValue={seats.seatLimit} onBlur={(e) => saveSeatLimit(e.target.value)} />
+              </label>
+              <label className="studio-field">Bulk-enrol students (paste emails, comma or newline separated)
+                <textarea className="ask-input" rows={3} placeholder="ada@uni.edu, ben@uni.edu…" value={bulk} onChange={(e) => setBulk(e.target.value)} />
+              </label>
+              <button className="admin-btn" onClick={doBulk} disabled={busy || !bulk.trim()}>{busy ? 'Enrolling…' : 'Enrol students'}</button>
+              {seatMsg && <p className="studio-msg">{seatMsg}</p>}
+              {seats.members.length > 0 && (
+                <div className="inst-members">
+                  {seats.members.map((m) => (
+                    <div key={m.userId} className="inst-member"><span className="inst-member-name">{m.name}</span><span className="inst-member-email">{m.email}</span><button className="planner-del" onClick={() => removeMem(m.userId)} aria-label="Remove">×</button></div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>

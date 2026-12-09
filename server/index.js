@@ -31,7 +31,7 @@ import { createOpportunity, listOpportunities, listOpportunitiesByOrg, deleteOpp
 import { refreshAggregated, listAggregated, refreshIfStale, lastRun } from './core/careers/aggregator.js';
 import { oppSkills, suggestCoursesForOpportunity, userSkills, rankBySkills, resetCourseIndex } from './core/careers/skills.js';
 import { createGroup, getGroup, listGroups, isMember, joinGroup, leaveGroup, listMembers, myGroups, addPost, listPosts, deletePost } from './core/community.js';
-import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, requestPayout, platformFeePct, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
+import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, requestPayout, platformFeePct, getFeePct, saveFeePct, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
 import { v4Configured, v4Env, v4EncryptionKey } from './core/paymentsV4.js';
 const v4CardReady = () => v4Configured() && !!v4EncryptionKey();
 import { paymentsProvider, paymentsLive, paymentsPublicKey, listBanks, resolveAccount, initiateTransfer, verifyWebhook } from './core/payments.js';
@@ -58,6 +58,7 @@ import { getSubscriptionView, cancelSubscription, setAutoRenew } from './core/su
 import { getBundles } from './core/bundles.js';
 import { billingProvider, billingConfigured, startSubscriptionCheckout, startBundleCheckout, verifyAndFulfill, handleWebhook } from './core/billing.js';
 import { verifyWebhook as verifyBachsWebhook } from './core/payments/bachs.js';
+import { ensureEnrolCode as instEnsureCode, setSeatLimit as instSetSeatLimit, listMembers as instListMembers, removeMember as instRemoveMember, joinByCode as instJoinByCode, bulkEnrol as instBulkEnrol, claimInviteOnSignup as instClaimInvite, analytics as institutionAnalytics } from './core/institutionSeats.js';
 
 const PORT = process.env.PORT || 4100;
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'Efiko-verify';
@@ -656,7 +657,7 @@ const server = createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/market/creator/earnings') {
     const user = await authedUser(req);
     if (!user) return json(res, 200, { earnings: null });
-    return json(res, 200, { earnings: await getCreatorEarnings(user.userId), feePct: platformFeePct() });
+    return json(res, 200, { earnings: await getCreatorEarnings(user.userId), feePct: await getFeePct() });
   }
   if (req.method === 'POST' && url.pathname === '/market/creator/payout') {
     const user = await authedUser(req);
@@ -1089,6 +1090,8 @@ const server = createServer(async (req, res) => {
     const { name, email, password, ref, segment } = await readBody(req);
     try {
       const u = await createUser({ name, email, password, segment });
+      // Institution invite: if an institution bulk-enrolled this email, claim the seat now.
+      await instClaimInvite(email, u.userId).catch(() => {});
       // Referral attribution: credit the referrer (XP) when their invitee signs up.
       if (ref) {
         const referrer = await findByRefCode(ref);
@@ -1143,6 +1146,18 @@ const server = createServer(async (req, res) => {
     const [wallet, costs, history] = await Promise.all([getWallet(u.userId), getCosts(), creditLedger(u.userId, 60)]);
     return json(res, 200, { wallet, costs, ledger: history });
   }
+  // Operator: view / set the marketplace revenue share (platform % — creator keeps the rest).
+  if (req.method === 'GET' && url.pathname === '/operator/revenue-share') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const platformPct = await getFeePct();
+    return json(res, 200, { platformPct, creatorPct: 100 - platformPct });
+  }
+  if (req.method === 'POST' && url.pathname === '/operator/revenue-share') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const { platformPct } = await readBody(req);
+    const v = await saveFeePct(platformPct);
+    return json(res, 200, { platformPct: v, creatorPct: 100 - v });
+  }
   // Operator: view / update the configurable per-operation credit costs.
   if (req.method === 'GET' && url.pathname === '/operator/credit-costs') {
     if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
@@ -1190,6 +1205,49 @@ const server = createServer(async (req, res) => {
     const branding = await updateBranding(org.orgId, await readBody(req));
     return json(res, 200, { branding });
   }
+
+  // --- Institution seats, members & analytics (Phase 5) ---
+  if (req.method === 'GET' && url.pathname === '/admin/seats') {
+    const org = await authedOrg(req);
+    if (!org) return json(res, 401, { error: 'unauthorized' });
+    const code = await instEnsureCode(org.orgId);
+    const members = await instListMembers(org.orgId);
+    const named = await Promise.all(members.slice(0, 500).map(async (m) => { const u = await getUser(m.userId); return { userId: m.userId, name: u?.name || 'Student', email: u?.email || '', via: m.via, joinedAt: m.joinedAt }; }));
+    return json(res, 200, { enrolCode: code, seatLimit: org.seatLimit || 0, seatsUsed: members.length, members: named });
+  }
+  if (req.method === 'POST' && url.pathname === '/admin/seats/limit') {
+    const org = await authedOrg(req);
+    if (!org) return json(res, 401, { error: 'unauthorized' });
+    const { seatLimit } = await readBody(req);
+    return json(res, 200, { seatLimit: await instSetSeatLimit(org.orgId, seatLimit) });
+  }
+  if (req.method === 'POST' && url.pathname === '/admin/members/bulk') {
+    const org = await authedOrg(req);
+    if (!org) return json(res, 401, { error: 'unauthorized' });
+    const { emails } = await readBody(req);
+    const list = Array.isArray(emails) ? emails : String(emails || '').split(/[\s,;]+/);
+    return json(res, 200, await instBulkEnrol(org.orgId, list));
+  }
+  if (req.method === 'POST' && url.pathname === '/admin/members/remove') {
+    const org = await authedOrg(req);
+    if (!org) return json(res, 401, { error: 'unauthorized' });
+    const { userId } = await readBody(req);
+    return json(res, 200, await instRemoveMember(org.orgId, userId));
+  }
+  if (req.method === 'GET' && url.pathname === '/admin/analytics') {
+    const org = await authedOrg(req);
+    if (!org) return json(res, 401, { error: 'unauthorized' });
+    return json(res, 200, { analytics: await institutionAnalytics(org.orgId) });
+  }
+  // Learner joins an institution with its code (consumes a seat).
+  if (req.method === 'POST' && url.pathname === '/institution/join') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'Sign in to join your institution.' });
+    const { code } = await readBody(req);
+    try { return json(res, 200, await instJoinByCode(code, u.userId)); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+
   // --- EFIKO platform operator (you) — real account login + owner dashboard ---
   // Create an operator. Gated by an existing operator OR the master key (bootstrap). The very
   // first operator is normally seeded from OPERATOR_EMAIL/OPERATOR_PASSWORD on startup.

@@ -46,6 +46,21 @@ export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUse
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [savingName, setSavingName] = useState(false);
+  const [joinCode, setJoinCode] = useState('');
+  const [joinMsg, setJoinMsg] = useState(null);
+
+  async function joinInstitution() {
+    const code = joinCode.trim();
+    if (!code) return;
+    setJoinMsg(null);
+    try {
+      const gw = import.meta.env.VITE_GATEWAY || 'http://localhost:4100';
+      const r = await fetch(`${gw}/institution/join`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('efiko-user-token') || ''}` }, body: JSON.stringify({ code }) });
+      const d = await r.json().catch(() => ({}));
+      setJoinMsg(r.ok ? `✓ Joined ${d.institution || 'your institution'}.` : (d.error || 'Could not join.'));
+      if (r.ok) setJoinCode('');
+    } catch { setJoinMsg('Could not join — check your connection.'); }
+  }
 
   async function saveName() {
     const n = name.trim();
@@ -147,6 +162,16 @@ export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUse
         </button>
 
         <PerfModeCard />
+
+        <section className="set-card">
+          <h3>🏫 Join your institution</h3>
+          <p className="set-sub">Got a code from your school or university? Enter it to unlock their courses.</p>
+          <div className="set-join-row">
+            <input className="ask-input" placeholder="INSTITUTION CODE" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} aria-label="Institution code" />
+            <button className="set-name-save" onClick={joinInstitution} disabled={!joinCode.trim()}>Join</button>
+          </div>
+          {joinMsg && <p className="set-sub">{joinMsg}</p>}
+        </section>
 
         <section className="set-card">
           <h3>💬 Help & support</h3>

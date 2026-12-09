@@ -1562,3 +1562,19 @@ button.set-link:hover { border-color: var(--brand-2); }
 .cr-bundle-buy { margin-top: 8px; width: 100%; background: var(--brand); color: var(--brand-ink); border: 0; border-radius: 8px; padding: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .cr-bundle-buy:disabled { opacity: .6; cursor: default; }
 .cr-note { margin-top: 8px; }
+
+/* ============ Institution admin: seats, members, analytics (Phase 5) ============ */
+.admin-h3 { margin: 22px 0 10px; font-size: 16px; border-top: 1px solid var(--line); padding-top: 18px; }
+.inst-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.inst-stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.inst-stat-n { font-size: 22px; font-weight: 800; color: var(--brand); font-family: 'Poppins','Inter',sans-serif; }
+.inst-stat-l { font-size: 11px; color: var(--muted); }
+.inst-code-row { margin-bottom: 12px; }
+.inst-code { font-family: ui-monospace, monospace; font-size: 18px; letter-spacing: 2px; color: var(--brand); background: rgba(34,197,94,.12); border: 1px solid var(--brand-2); border-radius: 8px; padding: 2px 10px; }
+.inst-members { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.inst-member { display: grid; grid-template-columns: 1fr 1.4fr 28px; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13px; }
+.inst-member:first-child { border-top: 0; }
+.inst-member-email { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* learner join card */
+.set-join-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.set-join-row .ask-input { flex: 1 1 160px; min-width: 0; text-transform: uppercase; }

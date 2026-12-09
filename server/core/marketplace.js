@@ -38,9 +38,21 @@ async function getOrCreateFwCustomer(userId, email) {
   return c;
 }
 
-// Platform commission on creator sales (%). The creator keeps the rest.
-const FEE_PCT = Math.min(90, Math.max(0, Number(process.env.MARKET_FEE_PCT) || 20));
-export const platformFeePct = () => FEE_PCT;
+// Platform commission on creator sales (%). The creator keeps the rest (default 30/70 per spec).
+// Admin-configurable via the kv 'config' store; each sale stores the fee that applied, so past
+// earnings are never retro-changed when the rate changes.
+const DEFAULT_FEE_PCT = Math.min(90, Math.max(0, Number(process.env.MARKET_FEE_PCT) || 30));
+export async function getFeePct() {
+  const c = await kvGet('config', 'revenue_share');
+  const v = c?.platformPct;
+  return (typeof v === 'number' && v >= 0 && v <= 90) ? v : DEFAULT_FEE_PCT;
+}
+export async function saveFeePct(platformPct) {
+  const v = Math.min(90, Math.max(0, Number(platformPct) || 0));
+  await kvPut('config', 'revenue_share', { platformPct: v, updatedAt: Date.now() });
+  return v;
+}
+export const platformFeePct = getFeePct; // async
 const money2 = (n) => Math.round(Number(n) * 100) / 100;
 
 // Supported pricing currencies (ISO 4217, all Flutterwave-payable). Keep in sync with
@@ -177,10 +189,11 @@ async function recordPurchase(user, listing, pay) {
   // Revenue split: a creator sale credits the creator (net of the platform fee).
   if (listing.ownerType === 'creator' && listing.ownerId && (listing.price || 0) > 0) {
     const gross = listing.price;
-    const fee = money2(gross * FEE_PCT / 100);
+    const feePct = await getFeePct();
+    const fee = money2(gross * feePct / 100);
     await kvPut(EARNINGS, `earn_${rec.id}`, {
       id: `earn_${rec.id}`, purchaseId: rec.id, creatorId: listing.ownerId, listingId: listing.id, listingTitle: listing.title,
-      buyerId: user.userId, gross, feePct: FEE_PCT, fee, net: money2(gross - fee), currency: listing.currency,
+      buyerId: user.userId, gross, feePct, fee, net: money2(gross - fee), currency: listing.currency,
       status: 'pending', createdAt: Date.now()
     });
   }
@@ -199,7 +212,7 @@ export async function getCreatorEarnings(userId) {
     const L = (byListing[e.listingId] ||= { listingId: e.listingId, title: e.listingTitle, currency: e.currency, sales: 0, net: 0, gross: 0 });
     L.sales++; L.net = money2(L.net + e.net); L.gross = money2(L.gross + e.gross);
   }
-  return { feePct: FEE_PCT, byCurrency, byListing, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
+  return { feePct: await getFeePct(), byCurrency, byListing, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
 }
 
 // Request a payout — flags this creator's pending earnings as requested (actual disbursement
