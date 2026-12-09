@@ -45,6 +45,7 @@ import AnnouncementBanner from './components/AnnouncementBanner.jsx';
 import ReconnectNudge from './components/ReconnectNudge.jsx';
 import TeachingBoard from './components/TeachingBoard.jsx';
 import { fetchTeachingSequence } from './whiteboard.js';
+import { verifyBilling } from './billing.js';
 import { effectiveMode } from './perfMode.js';
 import { aiHeaders, notifyAiUsed, fetchCredits } from './aiClient.js';
 import { enrolByCode, enrolCourse, fetchEnrolments } from './enrol.js';
@@ -141,6 +142,18 @@ export default function App() {
 
   // Restore an existing session on boot (optional login — visitors stay null).
   useEffect(() => { fetchMe().then((u) => u && setUser(u)); }, []);
+
+  // Return from a bachs checkout: ?billing=success&ref=… — verify server-side, refresh, clean URL.
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get('billing') !== 'success') return;
+    const ref = p.get('ref');
+    (async () => {
+      if (ref) { await verifyBilling(ref); window.dispatchEvent(new Event('efiko-ai-used')); fetchCredits().then(setCredits); fetchMe().then((u) => u && setUser(u)); }
+      setError('✓ Payment received — your plan and credits are being applied.');
+      const u = new URL(window.location.href); u.searchParams.delete('billing'); u.searchParams.delete('ref'); u.searchParams.delete('checkout_id'); window.history.replaceState({}, '', u);
+    })();
+  }, []);
 
   // AI credit meter: load for signed-in users, and refresh after any AI action.
   useEffect(() => {
@@ -562,7 +575,7 @@ export default function App() {
       case 'assessments':
         return <Assessments readiness={readiness} onOpenCapsule={openCapsule} onGoSection={goSection} />;
       case 'pricing':
-        return <Pricing user={user} onStart={() => (user ? goSection('home') : openAuth('signup'))} onChoose={(id) => { try { localStorage.setItem('efiko-plan', id); } catch { /* ignore */ } openAuth('signup'); }} />;
+        return <Pricing user={user} onStart={() => (user ? goSection('home') : openAuth('signup'))} onSignIn={() => openAuth('signup')} />;
       case 'credits':
         return user ? <Credits onGoSection={goSection} /> : <SignInPrompt onSignIn={() => setAuthOpen(true)} what="see your Efiko Credits" />;
       case 'planner':

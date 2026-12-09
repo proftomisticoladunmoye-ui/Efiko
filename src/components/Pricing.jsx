@@ -6,19 +6,37 @@
 import { useEffect, useState } from 'react';
 import { fetchPlans } from '../pricing.js';
 import { fetchSubscription, cancelSubscription } from '../subscription.js';
+import { startSubscriptionCheckout } from '../billing.js';
 import { formatMoney } from '../currencies.js';
 
-export default function Pricing({ user, onStart, onChoose, onBack }) {
+export default function Pricing({ user, onStart, onSignIn, onBack }) {
   const [plans, setPlans] = useState([]);
   const [cycle, setCycle] = useState('monthly');
   const [sub, setSub] = useState(null); // { subscription, plan }
   const [busy, setBusy] = useState(false);
+  const [checkoutPlan, setCheckoutPlan] = useState(null); // plan id being checked out
+  const [note, setNote] = useState(null);
 
   useEffect(() => { fetchPlans().then(setPlans); }, []);
   useEffect(() => { if (user) fetchSubscription().then(setSub); else setSub(null); }, [user]);
 
   const currentId = sub?.subscription?.planId || (user ? 'free' : null);
   const paid = sub && currentId && currentId !== 'free';
+
+  async function choose(plan) {
+    if ((plan.priceMonthly || 0) === 0) { onStart(); return; }   // free
+    if (!user) { onSignIn(); return; }                            // need an account to pay
+    setCheckoutPlan(plan.id); setNote(null);
+    try {
+      const { checkoutUrl } = await startSubscriptionCheckout(plan.id, cycle);
+      if (checkoutUrl) window.location.href = checkoutUrl;        // bachs hosted checkout
+    } catch (e) {
+      setNote(e.notConfigured
+        ? '💳 Secure checkout is being activated — you’ll be able to upgrade here very soon.'
+        : `Couldn’t start checkout: ${e.message}`);
+      setCheckoutPlan(null);
+    }
+  }
 
   async function cancel() {
     if (!window.confirm('Cancel your subscription? You keep access until the current period ends.')) return;
@@ -73,8 +91,8 @@ export default function Pricing({ user, onStart, onChoose, onBack }) {
               {p.id === currentId ? (
                 <button className="plan-cta" disabled>Current plan</button>
               ) : (
-                <button className={`plan-cta${p.popular ? ' primary' : ''}`} onClick={() => (free ? onStart() : onChoose(p.id))}>
-                  {free ? (user ? 'Switch to Free' : 'Start free') : `Choose ${p.name.replace('Efiko ', '')}`}
+                <button className={`plan-cta${p.popular ? ' primary' : ''}`} disabled={checkoutPlan === p.id} onClick={() => choose(p)}>
+                  {checkoutPlan === p.id ? 'Starting checkout…' : free ? (user ? 'Switch to Free' : 'Start free') : `Choose ${p.name.replace('Efiko ', '')}`}
                 </button>
               )}
               <ul className="plan-features">
@@ -85,7 +103,8 @@ export default function Pricing({ user, onStart, onChoose, onBack }) {
         })}
       </div>
 
-      <p className="pricing-note">💳 Secure mobile-money &amp; card checkout is being activated. Create your account now — you'll be on <strong>Free</strong> until it goes live, then upgrade in one tap.</p>
+      {note && <p className="pricing-note">{note}</p>}
+      <p className="pricing-note">💳 Pay with mobile money or card in UGX via secure checkout. Your plan activates the moment payment is confirmed.</p>
     </div>
   );
 }

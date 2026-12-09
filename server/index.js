@@ -55,6 +55,9 @@ import { createOperator, findByEmail as findOperatorByEmail, getOperator, countO
 import { createAnnouncement, listAnnouncements, setAnnouncementActive, deleteAnnouncement, activeAnnouncementsFor } from './core/announcements.js';
 import { getPublicPlans } from './core/plans.js';
 import { getSubscriptionView, cancelSubscription, setAutoRenew } from './core/subscriptions.js';
+import { getBundles } from './core/bundles.js';
+import { billingProvider, billingConfigured, startSubscriptionCheckout, startBundleCheckout, verifyAndFulfill, handleWebhook } from './core/billing.js';
+import { verifyWebhook as verifyBachsWebhook } from './core/payments/bachs.js';
 
 const PORT = process.env.PORT || 4100;
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'Efiko-verify';
@@ -200,6 +203,17 @@ function readBody(req) {
       try { resolve(data ? JSON.parse(data) : {}); } catch { resolve({}); }
     });
     req.on('error', () => resolve({}));
+  });
+}
+
+// Raw request body as a string — needed to verify webhook signatures (which are computed over
+// the exact bytes, so we must NOT JSON-parse first).
+function readRawBody(req) {
+  return new Promise((resolve) => {
+    let data = ''; let size = 0; let aborted = false;
+    req.on('data', (c) => { if (aborted) return; size += c.length; if (size > MAX_BODY_BYTES) { aborted = true; req.destroy(); return; } data += c; });
+    req.on('end', () => resolve(aborted ? '' : data));
+    req.on('error', () => resolve(''));
   });
 }
 
@@ -1201,6 +1215,47 @@ const server = createServer(async (req, res) => {
     if (!u) return json(res, 401, { error: 'unauthorized' });
     const { on } = await readBody(req);
     return json(res, 200, { subscription: await setAutoRenew(u.userId, on) });
+  }
+
+  // --- Billing checkout (Phase 4: bachs.io) ---
+  if (req.method === 'GET' && url.pathname === '/billing/config') {
+    return json(res, 200, { provider: billingProvider(), configured: billingConfigured() });
+  }
+  if (req.method === 'GET' && url.pathname === '/billing/bundles') {
+    return json(res, 200, { bundles: await getBundles() });
+  }
+  if (req.method === 'POST' && url.pathname === '/billing/checkout') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'Sign in to subscribe.' });
+    const { planId, billingCycle } = await readBody(req);
+    try {
+      const r = await startSubscriptionCheckout(u, planId, billingCycle, selfBase(req));
+      return json(res, 200, r);
+    } catch (e) { return json(res, e.code || 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/billing/checkout/credits') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'Sign in to buy credits.' });
+    const { bundleId } = await readBody(req);
+    try {
+      const r = await startBundleCheckout(u, bundleId, selfBase(req));
+      return json(res, 200, r);
+    } catch (e) { return json(res, e.code || 400, { error: e.message }); }
+  }
+  if (req.method === 'GET' && url.pathname === '/billing/verify') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'unauthorized' });
+    const ref = url.searchParams.get('ref');
+    if (!ref) return json(res, 400, { error: 'ref required' });
+    return json(res, 200, await verifyAndFulfill(ref));
+  }
+  // bachs webhook — verify the signature over the RAW body, then fulfil. Always 2xx on accept.
+  if (req.method === 'POST' && url.pathname === '/billing/webhook') {
+    const raw = await readRawBody(req);
+    const event = verifyBachsWebhook(raw, req.headers);
+    if (!event) return json(res, 400, { error: 'invalid signature' });
+    try { await handleWebhook(event); } catch (e) { console.warn('[billing] webhook handle failed:', e.message); }
+    return json(res, 200, { received: true });
   }
 
   // Announcements a learner sees in-app (audience-filtered by their account type). Public:
