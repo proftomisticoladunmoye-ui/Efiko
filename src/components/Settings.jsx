@@ -116,12 +116,12 @@ export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUse
           </div>
         </section>
 
-        <section className="set-card">
-          <h3>⚡ AI Credits</h3>
+        <button className="set-card set-link" onClick={() => onGoSection('credits')}>
+          <h3>⚡ Efiko Credits</h3>
           {credits
-            ? <><p className="set-big">{credits.balance}<em> / {credits.dailyGrant} today</em></p><p className="set-sub">Refreshes daily · {tier} plan. Used for AI answers, ThinkSpace and voice.</p></>
-            : <p className="set-sub">—</p>}
-        </section>
+            ? <><p className="set-big">{(credits.balance ?? 0).toLocaleString()}<em> / {(credits.allocation ?? credits.dailyGrant ?? 0).toLocaleString()} monthly</em></p><p className="set-sub">Refreshes monthly with your {tier} plan. View wallet & usage →</p></>
+            : <p className="set-sub">View your credits →</p>}
+        </button>
 
         <section className="set-card">
           <h3>🎮 Learning</h3>

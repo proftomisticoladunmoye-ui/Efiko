@@ -20,7 +20,7 @@ export default function TopBar({ logo, name, institution, user, online, asking, 
       </form>
       <div className="topbar-account">
         {credits && (
-          <span className={`credit-meter ${credits.balance <= 0 ? 'out' : ''}`} title={`${credits.balance} of ${credits.dailyGrant} daily AI credits (${credits.tier})`}>
+          <span className={`credit-meter ${credits.balance <= 0 ? 'out' : ''}`} title={`${credits.balance} of ${credits.allocation ?? credits.dailyGrant} monthly Efiko Credits (${credits.tier})`}>
             ⚡ {credits.balance}
           </span>
         )}
