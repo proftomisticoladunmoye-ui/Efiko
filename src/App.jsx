@@ -29,6 +29,7 @@ import Career from './components/Career.jsx';
 import Community from './components/Community.jsx';
 import Marketplace from './components/Marketplace.jsx';
 import Originals from './components/Originals.jsx';
+import ExamPrep from './components/ExamPrep.jsx';
 import Settings from './components/Settings.jsx';
 import VerifyCertificate from './components/VerifyCertificate.jsx';
 import Programmes from './components/Programmes.jsx';
@@ -565,6 +566,8 @@ export default function App() {
         return (<div className="ts-soon"><h2>🧠 ThinkSpace</h2><p className="lib-sub">Your AI learning workspace — persistent discussions that remember your context.</p><button className="course-open" onClick={() => setTsOpen(true)}>Open ThinkSpace</button></div>);
       case 'originals':
         return <Originals onAsk={handleAsk} signedIn={!!user} onSignIn={() => setAuthOpen(true)} openId={openOriginalId} onOpened={() => setOpenOriginalId(null)} />;
+      case 'examprep':
+        return <ExamPrep />;
       case 'courses':
         return (<>
           <Programmes onEnrolProgramme={enrolProgrammeAction} />

@@ -1760,3 +1760,47 @@ button.set-link:hover { border-color: var(--brand-2); }
 /* Course cover inside the Originals catalog cards (flush top banner) */
 .o-course-card { overflow: hidden; }
 .o-course-card .o-cover { height: 112px; margin: -16px -16px 4px; border-radius: 13px 13px 0 0; }
+
+/* ============ Exam Prep ============ */
+.examprep .ep-region { margin-bottom: 18px; }
+.examprep .ep-region > h3 { position: relative; padding-left: 12px; margin: 0 0 10px; font-size: 15px; }
+.examprep .ep-region > h3::before { content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 4px; border-radius: 3px; background: linear-gradient(var(--brand), var(--brand-2)); }
+.ep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.ep-card { position: relative; display: flex; flex-direction: column; gap: 4px; background: var(--field); border: 1px solid var(--line); border-radius: 14px; padding: 14px; overflow: hidden; cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.ep-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgba(0,0,0,.28); border-color: var(--brand); }
+.ep-card .ep-cover { height: 96px; margin: -14px -14px 8px; border-radius: 13px 13px 0 0; }
+.ep-name { font-weight: 700; font-size: 15px; }
+.ep-blurb { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.ep-meta { font-size: 11px; color: var(--brand); font-weight: 600; margin-top: 2px; }
+.ep-share { margin-top: 6px; }
+:root[data-mode="lite"] .ep-card:hover { transform: none; box-shadow: none; }
+
+.ep-subjects { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.ep-subject { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all .15s; }
+.ep-subject:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); transform: translateY(-1px); }
+.ep-subject:disabled { opacity: .55; cursor: default; }
+
+.ep-quiz-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+.ep-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin-bottom: 14px; }
+.ep-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .3s; }
+.ep-q { font-size: 17px; line-height: 1.4; margin: 0 0 14px; }
+.ep-options { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.ep-opt { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 15px; cursor: pointer; transition: all .12s; }
+.ep-opt-letter { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--field); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+.ep-opt.picked { border-color: var(--brand); background: rgba(14,122,56,.06); }
+.ep-opt.picked .ep-opt-letter { background: var(--brand); color: #fff; }
+.ep-opt.correct { border-color: var(--brand); background: rgba(21,128,61,.12); }
+.ep-opt.correct .ep-opt-letter { background: var(--brand); color: #fff; }
+.ep-opt.wrong { border-color: rgba(185,28,28,.5); background: rgba(185,28,28,.08); }
+.ep-opt:disabled { cursor: default; }
+
+.ep-result { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #fff; border-radius: 18px; padding: 24px; text-align: center; margin-bottom: 16px; }
+.ep-result-pct { display: block; font-family: 'Poppins', var(--font-head, sans-serif); font-weight: 800; font-size: 48px; line-height: 1; }
+.ep-result-sub { display: block; margin-top: 6px; opacity: .9; font-size: 13px; }
+.ep-result-actions { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+.ep-review { display: flex; flex-direction: column; gap: 12px; }
+.ep-rev-item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.ep-rev-q { font-weight: 600; margin: 0 0 8px; }
+.ep-rev-opt { margin: 2px 0; font-size: 14px; color: var(--muted); }
+.ep-rev-opt.correct { color: var(--brand); font-weight: 600; }
+.ep-rev-opt.wrong { color: var(--bad, #b91c1c); text-decoration: line-through; }

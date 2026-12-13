@@ -1652,6 +1652,25 @@ In 3-4 short sentences, give feedback: first what they got right, then the most 
     }
   }
 
+  // Exam Prep: generate exam-style multiple-choice practice questions for a standardized exam
+  // (WAEC, JAMB, TOEFL, …) + subject. Reuses the lesson generator and returns its quiz items.
+  if (req.method === 'POST' && url.pathname === '/exam-prep/generate') {
+    if (!aiConfigured()) return json(res, 503, { error: 'AI not configured (set ANTHROPIC_API_KEY)' });
+    const ch = await chargeAI(req, 'gen'); if (!ch.ok) return json(res, ch.status, { error: ch.error });
+    const { exam, subject } = await readBody(req);
+    if (!exam || !subject) { if (ch.userId) await refundCredits(ch.userId, ch.key); return json(res, 400, { error: 'exam and subject are required' }); }
+    try {
+      const topic = `${exam} exam practice — ${subject}: realistic, exam-style multiple-choice questions with worked explanations`;
+      const capsule = await generateCapsule({ university: 'Exam Prep', course: `${exam} · ${subject}`, topic });
+      const quiz = capsule?.blocks?.find((b) => b.type === 'quiz');
+      if (!quiz?.items?.length) { if (ch.userId) await refundCredits(ch.userId, ch.key); return json(res, 502, { error: 'no questions generated — try again' }); }
+      return json(res, 200, { questions: quiz.items, topic: `${exam} · ${subject}` });
+    } catch (e) {
+      if (ch.userId) await refundCredits(ch.userId, ch.key);
+      return json(res, 502, { error: 'generation failed', detail: e.message });
+    }
+  }
+
   // Instant answer: stream a plain-text explanation token-by-token so the learner sees a reply
   // in ~1–2s (the full lesson — whiteboard/quiz/flashcards — is generated on demand afterwards).
   if (req.method === 'POST' && url.pathname === '/ask/stream') {

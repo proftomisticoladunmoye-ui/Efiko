@@ -11,6 +11,7 @@ const NAV = [
   { id: 'courses', label: 'Courses', icon: '📚' },
   { id: 'whiteboard', label: 'Whiteboard', icon: '🎨' },
   { id: 'assessments', label: 'Assessments', icon: '📝' },
+  { id: 'examprep', label: 'Exam Prep', icon: '🎓' },
   { id: 'planner', label: 'Study Planner', icon: '🗓️' },
   { id: 'career', label: 'Career', icon: '🚀' },
   { id: 'community', label: 'Community', icon: '👥' },
