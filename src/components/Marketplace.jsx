@@ -2,7 +2,7 @@
 // Checkout runs through the payment adapter; by default that's a labelled demo checkout, so
 // the flow is fully usable before a live provider (Flutterwave) is wired.
 import { useEffect, useState } from 'react';
-import { listListings, listPurchases, buyListing, verifyPurchase, startCharge, pollCharge, fetchCardKey, encryptCard } from '../marketplace.js';
+import { listListings, listPurchases, buyListing, verifyPurchase, startCharge, pollCharge, fetchCardKey, encryptCard, startBachsCheckout } from '../marketplace.js';
 import { formatMoney as price } from '../currencies.js';
 import CreatorStudio from './CreatorStudio.jsx';
 import CourseCover from './CourseCover.jsx';
@@ -177,11 +177,24 @@ export default function Marketplace({ signedIn, onSignIn, onGoSection, onOpenOri
   function startBuy(l) {
     if (!signedIn) return onSignIn();
     if (l.price === 0) return confirmBuy(l);           // free items settle instantly
-    if (payments.v4) { setErr(null); return setV4co(l); } // v4 mobile-money checkout
-    if (payments.live) return payLive(l);              // real Flutterwave v3 checkout
+    if (payments.bachs) return payBachs(l);            // bachs hosted checkout (primary)
+    if (payments.v4) { setErr(null); return setV4co(l); } // legacy v4 mobile-money checkout
+    if (payments.live) return payLive(l);              // legacy Flutterwave v3 checkout
     setErr(null); setCheckout(l);                      // demo checkout modal
   }
   function ownNow(id) { setOwnedIds((s) => new Set([...s, id])); }
+
+  // bachs hosted checkout: create a session server-side, then redirect to bachs' hosted page.
+  // On return, the ?market=success handler verifies + unlocks (webhook is authoritative).
+  async function payBachs(l) {
+    setErr(null); setBusy(true);
+    try {
+      const d = await startBachsCheckout(l.id);
+      if (d.already || d.free) { setOwnedIds((s) => new Set([...s, l.id])); return; }
+      if (d.checkoutUrl) { window.location.assign(d.checkoutUrl); return; }
+      setErr('Could not start checkout. Please try again.');
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
 
   // Mock/free purchase (demo checkout or free item).
   async function confirmBuy(l) {
@@ -225,7 +238,8 @@ export default function Marketplace({ signedIn, onSignIn, onGoSection, onOpenOri
         {signedIn && <button className="course-enrol" onClick={() => setSellMode(true)}>💼 Sell on EFIKO</button>}
       </div>
       <p className="lib-sub">Premium courses, packs and resources from institutions and creators. Buy once, learn anytime — even offline.</p>
-      {!payments.live && !payments.v4 && <p className="market-demo">🧪 Demo checkout — live payments activate once the provider is configured. No real charge is made.</p>}
+      {!payments.live && !payments.v4 && !payments.bachs && <p className="market-demo">🧪 Demo checkout — live payments activate once the provider is configured. No real charge is made.</p>}
+      {returning && <p className="market-demo">⏳ Confirming your payment…</p>}
 
       {loaded && listings.length === 0 && <p className="career-empty">No listings yet. Institutions and creators can list here — tap “Sell on EFIKO”.</p>}
 

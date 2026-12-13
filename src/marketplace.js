@@ -72,6 +72,19 @@ export async function buyListing(id) {
   return d; // { purchase } | { already: true }
 }
 
+// bachs hosted checkout (primary): start a purchase → returns { checkoutUrl, reference } to
+// redirect the buyer to bachs' hosted page (or { free/already }). Fulfilment is server-side.
+export async function startBachsCheckout(id) {
+  const r = await fetch(`${GATEWAY}/market/checkout/bachs`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...userHeaders() }, body: JSON.stringify({ listingId: id }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `failed (${r.status})`);
+  return d;
+}
+// After returning from bachs' hosted page, verify + fulfil the purchase by reference.
+export async function verifyBachsPurchase(reference) {
+  try { const r = await fetch(`${GATEWAY}/market/verify?ref=${encodeURIComponent(reference)}`, { headers: userHeaders() }); if (!r.ok) return { ok: false }; return await r.json(); } catch { return { ok: false }; }
+}
+
 // v4 card checkout: the browser encrypts card fields (AES-256-GCM) with the Flutterwave
 // encryption key so the raw card number never reaches our server. Returns the fields + nonce.
 export async function fetchCardKey() {

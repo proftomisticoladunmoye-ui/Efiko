@@ -19,12 +19,14 @@ function loadSeedListings() {
   } catch { return []; }
 }
 import { v4StartMomoCharge, v4StartCardCharge, v4GetCharge, v4CreateCustomer, v4FindCustomerByEmail } from './paymentsV4.js';
+import { bachsConfigured, createCheckout as bachsCreateCheckout, getCheckout as bachsGetCheckout, getPayment as bachsGetPayment, isPaid as bachsIsPaid } from './payments/bachs.js';
 
 const LISTINGS = 'market_listings';
 const PURCHASES = 'market_purchases';
 const EARNINGS = 'market_earnings'; // one ledger entry per creator sale
 const PAYOUT_DETAILS = 'market_payout_details'; // one per creator: where to send payouts
 const CHARGES = 'market_charges'; // pending v4 checkout charges (reference -> buyer + listing)
+const MKT_PAY = 'market_bachs_payments'; // pending bachs hosted-checkout purchases (reference -> buyer + listing)
 const FW_CUSTOMERS = 'fw_customers'; // EFIKO userId -> Flutterwave v4 customer id (create once)
 
 // Get (or create + cache) this user's Flutterwave customer id. v4 rejects duplicate-email
@@ -522,4 +524,72 @@ export async function purchaseVerified(user, listingId, transactionId) {
   const v = await verifyPayment({ transactionId, amount: l.price, currency: l.currency });
   if (!v.ok) throw new Error(v.detail || 'payment could not be verified');
   return { purchase: await recordPurchase(user, l, { status: 'paid', ref: v.ref, provider: v.provider }) };
+}
+
+// --- bachs hosted checkout (primary marketplace purchase path) ---
+// Mirrors billing: the SERVER sets the price from the listing (never the client), creates a bachs
+// hosted-checkout session, and fulfils only from a signature-verified webhook or a server-side
+// verify — never from the browser redirect alone. bachs rejects localhost success/cancel URLs.
+export const bachsCheckoutReady = () => bachsConfigured();
+
+export async function startBachsCheckout(user, listingId, baseUrl) {
+  const l = await getListing(listingId);
+  if (!l) throw new Error('listing not found');
+  if ((l.price || 0) <= 0) return { free: true, purchase: (await purchase(user, listingId)).purchase };
+  if (await hasPurchased(user.userId, listingId)) return { already: true };
+  const reference = `mkt_${user.userId}_${randomBytes(6).toString('hex')}`;
+  await kvPut(MKT_PAY, reference, { reference, userId: user.userId, listingId, amount: l.price, currency: l.currency, status: 'pending', createdAt: Date.now() });
+  const { checkoutUrl, checkoutId } = await bachsCreateCheckout({
+    amount: l.price, currency: l.currency, reference,
+    customer: { email: user.email || `u_${user.userId}@efiko.app`, name: user.name },
+    successUrl: `${baseUrl}/?market=success&ref=${reference}`,
+    cancelUrl: `${baseUrl}/?market=cancel`,
+    metadata: { kind: 'market', listingId, userId: user.userId, reference }
+  });
+  const p = await kvGet(MKT_PAY, reference); if (p) { p.checkoutId = checkoutId; await kvPut(MKT_PAY, reference, p); }
+  return { checkoutUrl, reference };
+}
+
+// Apply a successful bachs purchase exactly once: grant access + credit earnings via recordPurchase.
+async function fulfillBachs(reference) {
+  const p = await kvGet(MKT_PAY, reference);
+  if (!p) return { ok: false, error: 'unknown reference' };
+  if (p.status === 'paid') return { ok: true, duplicate: true };
+  if (await hasPurchased(p.userId, p.listingId)) { p.status = 'paid'; await kvPut(MKT_PAY, reference, p); return { ok: true, duplicate: true }; }
+  const l = await getListing(p.listingId);
+  if (!l) return { ok: false, error: 'listing gone' };
+  const purchase = await recordPurchase({ userId: p.userId }, l, { status: 'paid', ref: reference, provider: 'bachs' });
+  p.status = 'paid'; p.paidAt = Date.now(); await kvPut(MKT_PAY, reference, p);
+  return { ok: true, purchase };
+}
+
+// Webhook dispatch: fulfil a market purchase from a signature-verified bachs event. Idempotent.
+export async function handleBachsMarketWebhook(event) {
+  const success = ['checkout.completed', 'collection.succeeded'].includes(event?.type);
+  if (!success) return { ok: true, ignored: 'type' };
+  const data = event.data?.object || event.data || {};
+  const md = data.metadata || event.metadata || {};
+  if (md.kind !== 'market') return { ok: true, ignored: 'not_market' };
+  const reference = md.reference || data.reference;
+  if (!reference) return { ok: false, error: 'no reference' };
+  return fulfillBachs(reference);
+}
+
+// Redirect-return fallback: verify with bachs, then fulfil (webhook remains authoritative).
+export async function verifyBachsPurchase(user, reference) {
+  const p = await kvGet(MKT_PAY, reference);
+  if (!p) return { ok: false, error: 'unknown reference' };
+  if (user && p.userId !== user.userId) return { ok: false, error: 'unauthorized' };
+  if (p.status === 'paid') return { ok: true, duplicate: true };
+  try {
+    if (p.checkoutId) {
+      const chk = await bachsGetCheckout(p.checkoutId);
+      const status = chk.status || chk.payment_status;
+      const payId = chk.payment_id || chk.charge_id;
+      let paid = bachsIsPaid(status);
+      if (!paid && payId) { const pay = await bachsGetPayment(payId); paid = bachsIsPaid(pay.status); }
+      if (paid) return fulfillBachs(reference);
+    }
+  } catch { /* leave pending; the webhook will settle it */ }
+  return { ok: false, pending: true };
 }

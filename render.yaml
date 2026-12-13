@@ -62,16 +62,20 @@ services:
       # Persistence — Neon/Postgres connection string (durable accounts/branding/lessons)
       - key: DATABASE_URL
         sync: false
-      # Payments (Marketplace). Default 'mock' = demo checkout. To take real payments set
-      # PAYMENTS_PROVIDER=flutterwave and add both Flutterwave keys below (dashboard).
+      # Payments — bachs.io (billing + marketplace purchases + creator payouts). Set both keys in
+      # the dashboard to activate live checkout and payouts. Webhook URL = <gateway>/billing/webhook
+      # (serves both billing and marketplace purchase events).
+      - key: BACHS_SECRET_KEY
+        sync: false
+      - key: BACHS_WEBHOOK_SECRET
+        sync: false
+      # Legacy Flutterwave (kept only as fallback during migration; leave unset once on bachs).
       - key: PAYMENTS_PROVIDER
         value: mock
       - key: FLW_PUBLIC_KEY
         sync: false
       - key: FLW_SECRET_KEY
         sync: false
-      # Webhook secret hash for creator payouts (same value in the Flutterwave dashboard;
-      # webhook URL = <gateway>/payments/webhook). Verifies transfer.completed events.
       - key: FLW_WEBHOOK_HASH
         sync: false
       # Set AFTER first deploy to the service's own URL, e.g.

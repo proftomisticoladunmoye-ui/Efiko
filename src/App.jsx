@@ -47,6 +47,7 @@ import ReconnectNudge from './components/ReconnectNudge.jsx';
 import TeachingBoard from './components/TeachingBoard.jsx';
 import { fetchTeachingSequence } from './whiteboard.js';
 import { verifyBilling } from './billing.js';
+import { verifyBachsPurchase as verifyMarketPurchase } from './marketplace.js';
 import { effectiveMode } from './perfMode.js';
 import { aiHeaders, notifyAiUsed, fetchCredits } from './aiClient.js';
 import { enrolByCode, enrolCourse, fetchEnrolments } from './enrol.js';
@@ -153,6 +154,20 @@ export default function App() {
       if (ref) { await verifyBilling(ref); window.dispatchEvent(new Event('efiko-ai-used')); fetchCredits().then(setCredits); fetchMe().then((u) => u && setUser(u)); }
       setError('✓ Payment received — your plan and credits are being applied.');
       const u = new URL(window.location.href); u.searchParams.delete('billing'); u.searchParams.delete('ref'); u.searchParams.delete('checkout_id'); window.history.replaceState({}, '', u);
+    })();
+  }, []);
+
+  // Return from a bachs marketplace checkout: ?market=success&ref=… — verify, open Marketplace,
+  // clean URL. (The webhook is authoritative; this makes the unlock feel instant.)
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const m = p.get('market');
+    if (m !== 'success' && m !== 'cancel') return;
+    const ref = p.get('ref');
+    (async () => {
+      if (m === 'success' && ref) { await verifyMarketPurchase(ref); setError('✓ Payment received — your purchase is unlocking.'); }
+      goSection('market');
+      const u = new URL(window.location.href); u.searchParams.delete('market'); u.searchParams.delete('ref'); window.history.replaceState({}, '', u);
     })();
   }, []);
 

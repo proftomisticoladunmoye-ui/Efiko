@@ -31,7 +31,7 @@ import { createOpportunity, listOpportunities, listOpportunitiesByOrg, deleteOpp
 import { refreshAggregated, listAggregated, refreshIfStale, lastRun } from './core/careers/aggregator.js';
 import { oppSkills, suggestCoursesForOpportunity, userSkills, rankBySkills, resetCourseIndex } from './core/careers/skills.js';
 import { createGroup, getGroup, listGroups, isMember, joinGroup, leaveGroup, listMembers, myGroups, addPost, listPosts, deletePost } from './core/community.js';
-import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, getInstructorEarnings, requestPayout, listWithdrawals, listPendingWithdrawals, transitionWithdrawal, getPlatformFinance, platformFeePct, getFeePct, saveFeePct, getHoldDays, saveHoldDays, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
+import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, getInstructorEarnings, requestPayout, listWithdrawals, listPendingWithdrawals, transitionWithdrawal, getPlatformFinance, platformFeePct, getFeePct, saveFeePct, getHoldDays, saveHoldDays, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge, bachsCheckoutReady, startBachsCheckout, verifyBachsPurchase, handleBachsMarketWebhook } from './core/marketplace.js';
 import { v4Configured, v4Env, v4EncryptionKey } from './core/paymentsV4.js';
 const v4CardReady = () => v4Configured() && !!v4EncryptionKey();
 import { paymentsProvider, paymentsLive, paymentsPublicKey, listBanks, resolveAccount, initiateTransfer, verifyWebhook } from './core/payments.js';
@@ -578,11 +578,11 @@ const server = createServer(async (req, res) => {
 
   // --- Marketplace (V2 R5): paid listings + checkout (payments adapter) ---
   if (req.method === 'GET' && url.pathname === '/market/listings') {
-    return json(res, 200, { listings: await listListings(), payments: { provider: paymentsProvider(), live: paymentsLive(), publicKey: paymentsPublicKey(), v4: v4Configured(), card: v4CardReady() } });
+    return json(res, 200, { listings: await listListings(), payments: { provider: bachsCheckoutReady() ? 'bachs' : paymentsProvider(), live: paymentsLive(), publicKey: paymentsPublicKey(), v4: v4Configured(), card: v4CardReady(), bachs: bachsCheckoutReady() } });
   }
   // Payment config for the client checkout (public key is safe to expose; secret never is).
   if (req.method === 'GET' && url.pathname === '/payments/config') {
-    return json(res, 200, { provider: paymentsProvider(), live: paymentsLive(), publicKey: paymentsPublicKey(), v4: v4Configured(), v4Env: v4Configured() ? v4Env() : null, card: v4CardReady() });
+    return json(res, 200, { provider: bachsCheckoutReady() ? 'bachs' : paymentsProvider(), live: paymentsLive(), publicKey: paymentsPublicKey(), v4: v4Configured(), v4Env: v4Configured() ? v4Env() : null, card: v4CardReady(), bachs: bachsCheckoutReady() });
   }
   // Card checkout: the browser encrypts card fields with this key (AES-256-GCM) so the raw card
   // never reaches our server. Only served to signed-in users when card checkout is configured.
@@ -601,6 +601,25 @@ const server = createServer(async (req, res) => {
     try {
       return json(res, 200, await startV4Checkout(user, id, await readBody(req)));
     } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // bachs hosted checkout (primary): start a purchase → returns a checkout URL to redirect to.
+  if (req.method === 'POST' && url.pathname === '/market/checkout/bachs') {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'Sign in to buy.' });
+    if (!bachsCheckoutReady()) return json(res, 400, { error: 'Checkout is not available right now.' });
+    const { listingId } = await readBody(req);
+    if (!listingId) return json(res, 400, { error: 'listingId required' });
+    try {
+      return json(res, 200, await startBachsCheckout(user, listingId, selfBase(req)));
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // bachs redirect-return fallback: verify a reference server-side and fulfil if paid.
+  if (req.method === 'GET' && url.pathname === '/market/verify') {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthorized' });
+    const ref = url.searchParams.get('ref');
+    if (!ref) return json(res, 400, { error: 'ref required' });
+    return json(res, 200, await verifyBachsPurchase(user, ref));
   }
   // v4 checkout: poll a charge's status (records the purchase + grants access on 'succeeded').
   if (req.method === 'GET' && url.pathname.match(/^\/market\/charge\/[^/]+$/)) {
@@ -1334,6 +1353,9 @@ const server = createServer(async (req, res) => {
     const raw = await readRawBody(req);
     const event = verifyBachsWebhook(raw, req.headers);
     if (!event) return json(res, 400, { error: 'invalid signature' });
+    // One webhook endpoint serves both billing and marketplace purchases; each handler ignores
+    // events that aren't its kind, so calling both is safe and idempotent.
+    try { await handleBachsMarketWebhook(event); } catch (e) { console.warn('[market] webhook handle failed:', e.message); }
     try { await handleWebhook(event); } catch (e) { console.warn('[billing] webhook handle failed:', e.message); }
     return json(res, 200, { received: true });
   }
