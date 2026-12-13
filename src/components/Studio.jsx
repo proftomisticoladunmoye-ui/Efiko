@@ -3,9 +3,14 @@
 // it reaches students across all channels.
 import { useState } from 'react';
 import CapsuleView from './CapsuleView.jsx';
+import YouTubeEmbed, { youTubeId } from './YouTubeEmbed.jsx';
 
-function applyEdits(draft, title, summary) {
-  const blocks = draft.blocks.map((b) => (b.type === 'summary' ? { ...b, value: summary } : b));
+function applyEdits(draft, title, summary, videoUrl) {
+  let blocks = draft.blocks
+    .map((b) => (b.type === 'summary' ? { ...b, value: summary } : b))
+    .filter((b) => b.type !== 'video');
+  // Add an optional YouTube video block so it rides along with the lesson (and the whiteboard).
+  if (youTubeId(videoUrl)) blocks = [...blocks, { type: 'video', url: videoUrl.trim(), caption: 'Lesson video' }];
   return { ...draft, meta: { ...draft.meta, topic: title }, blocks };
 }
 
@@ -16,6 +21,7 @@ export default function Studio({ onGenerate, onPublish, onOpenPublished, onBack,
   const [draft, setDraft] = useState(null);
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
   const [msg, setMsg] = useState(null);
   const [err, setErr] = useState(null);
 
@@ -29,6 +35,7 @@ export default function Studio({ onGenerate, onPublish, onOpenPublished, onBack,
       setDraft(capsule);
       setTitle(capsule.meta.topic);
       setSummary(capsule.blocks.find((b) => b.type === 'summary')?.value || '');
+      setVideoUrl(capsule.blocks.find((b) => b.type === 'video')?.url || '');
     } else {
       setErr('Could not generate a draft. Check the connection and try again.');
     }
@@ -36,8 +43,8 @@ export default function Studio({ onGenerate, onPublish, onOpenPublished, onBack,
 
   const publish = async () => {
     setMsg(null); setErr(null);
-    const ok = await onPublish(applyEdits(draft, title.trim() || draft.meta.topic, summary));
-    if (ok) { setMsg('✓ Published to the catalog — students can now find it.'); setDraft(null); setTopic(''); }
+    const ok = await onPublish(applyEdits(draft, title.trim() || draft.meta.topic, summary, videoUrl));
+    if (ok) { setMsg('✓ Published to the catalog — students can now find it.'); setDraft(null); setTopic(''); setVideoUrl(''); }
     else setErr('Publish failed. Sign in via Institution Admin first (publishing now requires an institution login), and check the gateway.');
   };
 
@@ -68,9 +75,19 @@ export default function Studio({ onGenerate, onPublish, onOpenPublished, onBack,
           <label className="studio-field">Summary
             <textarea className="ask-input" rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} />
           </label>
+          <label className="studio-field">YouTube video (optional)
+            <input className="ask-input" placeholder="Paste a YouTube link to play alongside the whiteboard" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} />
+          </label>
+          {videoUrl && !youTubeId(videoUrl) && <p className="studio-sub">⚠ That doesn’t look like a YouTube link — the video won’t be added.</p>}
+          {youTubeId(videoUrl) && (
+            <div className="studio-field">
+              <span className="studio-sub">Video preview</span>
+              <YouTubeEmbed url={videoUrl} />
+            </div>
+          )}
           <button className="studio-publish" disabled={publishing} onClick={publish}>{publishing ? 'Publishing…' : 'Publish to catalog'}</button>
           <div className="studio-preview">
-            <CapsuleView capsule={applyEdits(draft, title, summary)} />
+            <CapsuleView capsule={applyEdits(draft, title, summary, videoUrl)} />
           </div>
         </div>
       )}

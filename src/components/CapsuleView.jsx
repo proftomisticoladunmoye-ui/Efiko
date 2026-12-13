@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { getAudio, recordMastery } from '../storage/capsuleStore.js';
 import { reportProgress } from '../progress.js';
+import YouTubeEmbed from './YouTubeEmbed.jsx';
 
 function TextBlock({ block }) {
   return <p className="capsule-text">{block.value}</p>;
@@ -201,6 +202,15 @@ function FlashcardsBlock({ block }) {
   );
 }
 
+function VideoBlock({ block }) {
+  return (
+    <figure className="lesson-video">
+      <YouTubeEmbed url={block.url} title={block.caption || 'Lesson video'} />
+      {block.caption && <figcaption>{block.caption}</figcaption>}
+    </figure>
+  );
+}
+
 function SummaryBlock({ block }) {
   return (
     <div className="summary">
@@ -213,6 +223,7 @@ function SummaryBlock({ block }) {
 const RENDERERS = {
   text: TextBlock,
   whiteboard: WhiteboardBlock,
+  video: VideoBlock,
   voice: VoiceBlock,
   quiz: QuizBlock,
   flashcards: FlashcardsBlock,
@@ -223,6 +234,7 @@ const RENDERERS = {
 const TAB = {
   text: { icon: '📄', label: 'Text' },
   whiteboard: { icon: '🖼️', label: 'Whiteboard' },
+  video: { icon: '📺', label: 'Video' },
   voice: { icon: '🔊', label: 'Voice' },
   quiz: { icon: '✅', label: 'Quiz' },
   flashcards: { icon: '🃏', label: 'Flashcards' },

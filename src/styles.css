@@ -1813,3 +1813,13 @@ button.set-link:hover { border-color: var(--brand-2); }
 .opp-seller-efiko { color: var(--brand); border-color: rgba(14,122,56,.4); background: rgba(14,122,56,.08); }
 .opp-seller-org { color: var(--amber-ink); border-color: rgba(161,98,7,.35); background: rgba(250,204,21,.1); }
 .opp-verified { color: var(--brand); font-weight: 800; margin-left: 2px; }
+
+/* ============ YouTube video housing (responsive 16:9) ============ */
+.yt-housing { width: 100%; }
+.yt-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden;
+  background: #000; border: 1px solid var(--line); box-shadow: 0 8px 24px -14px rgba(0,0,0,.4); }
+.yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.lesson-video { margin: 0; }
+.lesson-video figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); text-align: center; }
+/* @supports fallback for very old engines without aspect-ratio */
+@supports not (aspect-ratio: 1) { .yt-frame { height: 0; padding-bottom: 56.25%; } }
