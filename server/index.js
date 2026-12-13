@@ -31,7 +31,7 @@ import { createOpportunity, listOpportunities, listOpportunitiesByOrg, deleteOpp
 import { refreshAggregated, listAggregated, refreshIfStale, lastRun } from './core/careers/aggregator.js';
 import { oppSkills, suggestCoursesForOpportunity, userSkills, rankBySkills, resetCourseIndex } from './core/careers/skills.js';
 import { createGroup, getGroup, listGroups, isMember, joinGroup, leaveGroup, listMembers, myGroups, addPost, listPosts, deletePost } from './core/community.js';
-import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, requestPayout, platformFeePct, getFeePct, saveFeePct, getHoldDays, saveHoldDays, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
+import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, requestPayout, listWithdrawals, listPendingWithdrawals, transitionWithdrawal, platformFeePct, getFeePct, saveFeePct, getHoldDays, saveHoldDays, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
 import { v4Configured, v4Env, v4EncryptionKey } from './core/paymentsV4.js';
 const v4CardReady = () => v4Configured() && !!v4EncryptionKey();
 import { paymentsProvider, paymentsLive, paymentsPublicKey, listBanks, resolveAccount, initiateTransfer, verifyWebhook } from './core/payments.js';
@@ -665,7 +665,13 @@ const server = createServer(async (req, res) => {
     if (payoutsLive() && !(await hasPayoutDetails(user.userId))) {
       return json(res, 400, { error: 'Add your payout details first so we can send your earnings.' });
     }
-    return json(res, 200, await requestPayout(user.userId));
+    { const r = await requestPayout(user.userId); return json(res, r.error && !r.count ? 400 : 200, r); }
+  }
+  // Creator's own withdrawal history (statuses, methods, references).
+  if (req.method === 'GET' && url.pathname === '/market/creator/withdrawals') {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthorized' });
+    return json(res, 200, { withdrawals: await listWithdrawals(user.userId) });
   }
   // Creator payout details — where their earnings get sent (bank or mobile money).
   if (req.method === 'GET' && url.pathname === '/market/creator/payout-details') {
@@ -1423,6 +1429,18 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ...result, transfer: { id: tr.transferId, status: tr.status, recipientName: tr.recipientName } });
     }
     return json(res, 200, await markPayoutPaid(creatorId, cur, { method: 'manual' }));
+  }
+  // Operator: advance a specific withdrawal request through the workflow (under_review / approved /
+  // processing / rejected / failed / cancelled). 'paid' is handled via the transfer flow above.
+  if (req.method === 'POST' && url.pathname === '/operator/withdrawals/transition') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const { id, status, note } = await readBody(req);
+    const r = await transitionWithdrawal(id, status, note ? { note } : {});
+    return json(res, r.ok ? 200 : 400, r);
+  }
+  if (req.method === 'GET' && url.pathname === '/operator/withdrawals') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    return json(res, 200, { withdrawals: await listPendingWithdrawals() });
   }
 
   // Public branding for the app's white-label theming.

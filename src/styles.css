@@ -1579,3 +1579,18 @@ button.set-link:hover { border-color: var(--brand-2); }
 /* learner join card */
 .set-join-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .set-join-row .ask-input { flex: 1 1 160px; min-width: 0; text-transform: uppercase; }
+
+/* ============ Withdrawal history (Phase 5 finance) ============ */
+.cs-wd { margin: 16px 0; }
+.cs-wd h3 { margin: 0 0 8px; font-size: 15px; }
+.cs-wd-list { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.cs-wd-head, .cs-wd-row { display: grid; grid-template-columns: 1fr 1fr 1.4fr 1fr; gap: 8px; align-items: center; padding: 10px 14px; font-size: 13px; }
+.cs-wd-head { background: var(--card); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.cs-wd-row { border-top: 1px solid var(--line); }
+.cs-wd-amt { font-weight: 700; }
+.cs-wd-method { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-wd-status { font-size: 11px; font-weight: 700; text-transform: capitalize; padding: 2px 8px; border-radius: 999px; justify-self: start; border: 1px solid var(--line); }
+.cs-wd-status.s-paid { color: var(--good); border-color: rgba(21,128,61,.5); background: rgba(21,128,61,.12); }
+.cs-wd-status.s-pending, .cs-wd-status.s-under_review, .cs-wd-status.s-approved, .cs-wd-status.s-processing { color: var(--amber-ink); border-color: rgba(161,98,7,.4); background: rgba(250,204,21,.12); }
+.cs-wd-status.s-rejected, .cs-wd-status.s-failed, .cs-wd-status.s-cancelled { color: var(--bad); border-color: rgba(185,28,28,.4); background: rgba(185,28,28,.1); }
+@media (max-width: 560px) { .cs-wd-head { display: none; } .cs-wd-row { grid-template-columns: 1fr auto; } .cs-wd-method { display: none; } }

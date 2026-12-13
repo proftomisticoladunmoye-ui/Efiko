@@ -249,12 +249,48 @@ export async function getCreatorEarnings(userId) {
 export async function requestPayout(userId) {
   const holdDays = await getHoldDays();
   // Only SETTLED earnings (past their holding period) can be withdrawn — pending-settlement funds
-  // stay locked (spec Part C / K9).
+  // stay locked (spec Part C / K9). Reserving (status 'requested') makes the funds unavailable to a
+  // concurrent request, so the same money can't be withdrawn twice (K12).
   const rows = (await kvAll(EARNINGS)).filter((e) => e.creatorId === userId && isSettled(e, holdDays));
   if (!rows.length) return { requested: {}, count: 0, error: 'No settled funds yet — earnings become available 30 days after each sale.' };
-  const requested = {};
-  for (const e of rows) { e.status = 'requested'; e.requestedAt = Date.now(); await kvPut(EARNINGS, e.id, e); requested[e.currency] = money2((requested[e.currency] || 0) + e.net); }
-  return { requested, count: rows.length };
+  const requested = {}; const idsByCur = {};
+  for (const e of rows) { e.status = 'requested'; e.requestedAt = Date.now(); await kvPut(EARNINGS, e.id, e); requested[e.currency] = money2((requested[e.currency] || 0) + e.net); (idsByCur[e.currency] ||= []).push(e.id); }
+  const withdrawals = await createWithdrawalRecords(userId, 'creator', requested, idsByCur);
+  return { requested, count: rows.length, withdrawals };
+}
+
+// --- Withdrawal requests (full status workflow: spec Parts D/E) ---
+const WITHDRAWALS = 'market_withdrawals';
+const WD_TERMINAL = new Set(['paid', 'rejected', 'cancelled', 'failed']);
+const WD_FLOW = { pending: ['under_review', 'approved', 'processing', 'cancelled', 'rejected'], under_review: ['approved', 'rejected', 'cancelled'], approved: ['processing', 'rejected', 'cancelled'], processing: ['paid', 'failed'], paid: [], rejected: [], failed: [], cancelled: [] };
+
+async function createWithdrawalRecords(ownerId, ownerType, amountByCur, idsByCur) {
+  const details = await getPayoutDetails(ownerId).catch(() => null);
+  const methodLabel = details ? (details.method === 'mobile_money' ? `${details.network || 'Mobile money'} ·••${String(details.phone || '').slice(-4)}` : `${details.bankName || details.bankCode || 'Bank'} ·••${String(details.accountNumber || '').slice(-4)}`) : '';
+  const out = [];
+  for (const [currency, amount] of Object.entries(amountByCur)) {
+    const id = `wd_${randomBytes(8).toString('hex')}`;
+    const rec = { id, ownerId, ownerType, currency, amount, earningIds: idsByCur[currency] || [], status: 'pending', method: details?.method || null, methodLabel, createdAt: Date.now(), history: [{ status: 'pending', at: Date.now() }] };
+    await kvPut(WITHDRAWALS, id, rec); out.push(rec);
+  }
+  return out;
+}
+export async function listWithdrawals(ownerId) { return (await kvAll(WITHDRAWALS)).filter((w) => w.ownerId === ownerId).sort((a, b) => b.createdAt - a.createdAt); }
+export async function listPendingWithdrawals() { return (await kvAll(WITHDRAWALS)).filter((w) => !WD_TERMINAL.has(w.status)).sort((a, b) => a.createdAt - b.createdAt); }
+export async function getWithdrawal(id) { return kvGet(WITHDRAWALS, id); }
+
+// Advance a withdrawal through the workflow, applying the money side-effects. paid → earnings paid;
+// rejected/failed/cancelled → release the reserved earnings back to available (K14).
+export async function transitionWithdrawal(id, status, meta = {}) {
+  const w = await kvGet(WITHDRAWALS, id);
+  if (!w) return { ok: false, error: 'not found' };
+  if (!(WD_FLOW[w.status] || []).includes(status)) return { ok: false, error: `cannot move ${w.status} → ${status}` };
+  const earns = (await kvAll(EARNINGS)).filter((e) => (w.earningIds || []).includes(e.id));
+  if (status === 'paid') { for (const e of earns) { e.status = 'paid'; e.paidAt = Date.now(); if (meta.payoutRef) e.payoutRef = meta.payoutRef; await kvPut(EARNINGS, e.id, e); } }
+  if (status === 'rejected' || status === 'failed' || status === 'cancelled') { for (const e of earns) { e.status = 'pending'; delete e.requestedAt; await kvPut(EARNINGS, e.id, e); } }
+  w.status = status; w.history.push({ status, at: Date.now(), ...meta }); Object.assign(w, meta);
+  await kvPut(WITHDRAWALS, id, w);
+  return { ok: true, withdrawal: w };
 }
 
 // --- Operator payout administration ---
@@ -278,6 +314,9 @@ export async function markPayoutPaid(creatorId, currency, meta = {}) {
   const rows = (await kvAll(EARNINGS)).filter((e) => e.creatorId === creatorId && e.status === 'requested' && (!currency || e.currency === currency));
   let net = 0;
   for (const e of rows) { e.status = 'paid'; e.paidAt = Date.now(); Object.assign(e, meta); await kvPut(EARNINGS, e.id, e); net = money2(net + e.net); }
+  // Advance matching withdrawal records to paid (keeps the workflow + history in step).
+  const wds = (await kvAll(WITHDRAWALS)).filter((w) => w.ownerId === creatorId && (!currency || w.currency === currency) && !WD_TERMINAL.has(w.status));
+  for (const w of wds) { w.status = 'paid'; w.history.push({ status: 'paid', at: Date.now(), ...meta }); Object.assign(w, meta); await kvPut(WITHDRAWALS, w.id, w); }
   return { paid: rows.length, net: money2(net), currency: currency || null };
 }
 

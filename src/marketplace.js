@@ -28,6 +28,9 @@ export async function requestPayout() {
   if (!r.ok) throw new Error(d.error || `failed (${r.status})`);
   return d;
 }
+export async function fetchMyWithdrawals() {
+  try { const r = await fetch(`${GATEWAY}/market/creator/withdrawals`, { headers: userHeaders() }); if (!r.ok) return []; return (await r.json()).withdrawals || []; } catch { return []; }
+}
 // Creator payout (bank) details.
 export async function fetchPayoutDetails() {
   try { const r = await fetch(`${GATEWAY}/market/creator/payout-details`, { headers: userHeaders() }); if (!r.ok) return { details: null, live: false }; return await r.json(); } catch { return { details: null, live: false }; }

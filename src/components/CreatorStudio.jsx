@@ -2,7 +2,7 @@
 // on the marketplace and track earnings (net of the platform fee). Delivered via a link the
 // buyer receives after purchase.
 import { useEffect, useState } from 'react';
-import { createCreatorListing, listMyCreatorListings, deleteCreatorListing, fetchCreatorEarnings, requestPayout, fetchPayoutDetails, savePayoutDetails, fetchBanks } from '../marketplace.js';
+import { createCreatorListing, listMyCreatorListings, deleteCreatorListing, fetchCreatorEarnings, requestPayout, fetchPayoutDetails, savePayoutDetails, fetchBanks, fetchMyWithdrawals } from '../marketplace.js';
 import { CURRENCIES, formatMoney } from '../currencies.js';
 
 // Supported payout countries: currency + the payout method(s) that make sense locally, plus
@@ -26,6 +26,7 @@ export default function CreatorStudio({ onBack }) {
   const [err, setErr] = useState(null);
   const [msg, setMsg] = useState(null);
   const [payoutInfo, setPayoutInfo] = useState({ details: null, live: false });
+  const [withdrawals, setWithdrawals] = useState([]);
   const [banks, setBanks] = useState([]);
   const [editPayout, setEditPayout] = useState(false);
   const [pf, setPf] = useState({ country: 'NG', method: 'bank', bankCode: '', accountNumber: '', network: '', phone: '', firstName: '', lastName: '' });
@@ -38,6 +39,7 @@ export default function CreatorStudio({ onBack }) {
   async function load() {
     setListings(await listMyCreatorListings());
     setEarnings(await fetchCreatorEarnings());
+    setWithdrawals(await fetchMyWithdrawals());
     const pd = await fetchPayoutDetails();
     setPayoutInfo(pd);
     loadBanksFor(pf.country, pf.method, pd.live); // deterministic: load banks once details/live are known
@@ -123,6 +125,23 @@ export default function CreatorStudio({ onBack }) {
             ))}
           </div>
           {anyAvailable && <button className="course-open" disabled={busy} onClick={payout}>{busy ? 'Requesting…' : 'Withdraw available'}</button>}
+        </div>
+      )}
+
+      {withdrawals.length > 0 && (
+        <div className="cs-wd">
+          <h3>Withdrawal history</h3>
+          <div className="cs-wd-list">
+            <div className="cs-wd-head" aria-hidden="true"><span>Date</span><span>Amount</span><span>Method</span><span>Status</span></div>
+            {withdrawals.map((w) => (
+              <div key={w.id} className="cs-wd-row">
+                <span className="cs-wd-date">{new Date(w.createdAt).toLocaleDateString()}</span>
+                <span className="cs-wd-amt">{formatMoney(w.amount, w.currency)}</span>
+                <span className="cs-wd-method">{w.methodLabel || '—'}</span>
+                <span className={`cs-wd-status s-${w.status}`}>{w.status.replace('_', ' ')}</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
