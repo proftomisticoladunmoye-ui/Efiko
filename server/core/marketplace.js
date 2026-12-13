@@ -228,7 +228,10 @@ export async function getCreatorEarnings(userId) {
   const holdDays = await getHoldDays();
   const byCurrency = {};
   const byListing = {}; // per-product performance (all-time), for the creator dashboard
+  const byBuyer = {};   // subscriber/audience taxonomy — one entry per distinct buyer
   for (const e of rows) {
+    const b = (byBuyer[e.buyerId] ||= { count: 0, first: e.createdAt, last: e.createdAt });
+    b.count++; if (e.createdAt < b.first) b.first = e.createdAt; if (e.createdAt > b.last) b.last = e.createdAt;
     // pendingSettlement = still in the holding window; available = settled & withdrawable;
     // requested = withdrawal in flight; paid = withdrawn.
     const c = (byCurrency[e.currency] ||= { gross: 0, net: 0, pendingSettlement: 0, available: 0, requested: 0, paid: 0, pending: 0, sales: 0 });
@@ -241,7 +244,16 @@ export async function getCreatorEarnings(userId) {
     const L = (byListing[e.listingId] ||= { listingId: e.listingId, title: e.listingTitle, currency: e.currency, sales: 0, net: 0, gross: 0 });
     L.sales++; L.net = money2(L.net + e.net); L.gross = money2(L.gross + e.gross);
   }
-  return { feePct: await getFeePct(), holdDays, byCurrency, byListing, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
+  // Subscriber taxonomy (buyers & enrollees of THIS creator — no cross-creator data leaks):
+  // paying = distinct buyers; active = bought in the last 30d; new = first bought in the last 30d;
+  // repeat = more than one purchase; repeatRate = loyalty %.
+  const now = Date.now();
+  const buyers = Object.values(byBuyer);
+  const active30 = buyers.filter((b) => now - b.last <= 30 * DAY_MS).length;
+  const new30 = buyers.filter((b) => now - b.first <= 30 * DAY_MS).length;
+  const repeat = buyers.filter((b) => b.count > 1).length;
+  const audience = { paying: buyers.length, active30, new30, repeat, repeatRate: buyers.length ? Math.round((repeat / buyers.length) * 100) : 0 };
+  return { feePct: await getFeePct(), holdDays, byCurrency, byListing, audience, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
 }
 
 // Request a payout — flags this creator's pending earnings as requested (actual disbursement

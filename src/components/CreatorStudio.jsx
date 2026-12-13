@@ -112,6 +112,18 @@ export default function CreatorStudio({ onBack }) {
         <div className="cs-kpi"><span className="cs-kpi-n">{anyAvailable ? '•' : '—'}</span><span className="cs-kpi-l">{anyAvailable ? 'ready to withdraw' : 'none clear yet'}</span></div>
       </div>
 
+      {earnings?.audience?.paying > 0 && (
+        <div className="cs-audience">
+          <h3>Your audience</h3>
+          <div className="cs-aud-grid">
+            <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.paying}</span><span className="cs-aud-l">paying learner{earnings.audience.paying !== 1 ? 's' : ''}</span></div>
+            <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.active30}</span><span className="cs-aud-l">active (30 days)</span></div>
+            <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.new30}</span><span className="cs-aud-l">new (30 days)</span></div>
+            <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.repeatRate}%</span><span className="cs-aud-l">repeat buyers</span></div>
+          </div>
+        </div>
+      )}
+
       {cur.length > 0 && (
         <div className="cs-earnings">
           <h3>Your earnings</h3>
