@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { createCreatorListing, listMyCreatorListings, deleteCreatorListing, fetchCreatorEarnings, requestPayout, fetchPayoutDetails, savePayoutDetails, fetchBanks, fetchMyWithdrawals, fetchInstructorEarnings } from '../marketplace.js';
 import { me } from '../auth.js';
-import { CURRENCIES, formatMoney } from '../currencies.js';
+import { CURRENCIES, formatMoney, formatBalance } from '../currencies.js';
 import MiniBarChart from './MiniBarChart.jsx';
 
 // Supported payout countries: currency + the payout method(s) that make sense locally, plus
@@ -115,10 +115,25 @@ export default function CreatorStudio({ onBack }) {
       <h2>💼 Creator dashboard</h2>
       <p className="lib-sub">Sell your own courses, packs or resources. You keep {100 - (earnings?.feePct ?? 30)}% of every sale; earnings clear {earnings?.holdDays ?? 30} days after each purchase.</p>
 
+      {cur.length > 0 && primaryCur && (
+        <div className="cs-hero">
+          <div className="cs-hero-main">
+            <span className="cs-hero-label">Available to withdraw</span>
+            <span className="cs-hero-amt">{formatBalance(earnings.byCurrency[primaryCur].available || 0, primaryCur)}</span>
+            <div className="cs-hero-sub">
+              <span><b>{formatBalance(earnings.byCurrency[primaryCur].pendingSettlement || 0, primaryCur)}</b> clearing</span>
+              {(earnings.byCurrency[primaryCur].requested || 0) > 0 && <span><b>{formatBalance(earnings.byCurrency[primaryCur].requested, primaryCur)}</b> requested</span>}
+              <span><b>{formatBalance(earnings.byCurrency[primaryCur].paid || 0, primaryCur)}</b> withdrawn</span>
+            </div>
+          </div>
+          <button className="cs-hero-btn" disabled={busy || !anyAvailable} onClick={payout}>{busy ? 'Requesting…' : anyAvailable ? 'Withdraw' : 'Nothing to withdraw yet'}</button>
+        </div>
+      )}
+
       <div className="cs-kpis">
-        <div className="cs-kpi"><span className="cs-kpi-n">{totalSales}</span><span className="cs-kpi-l">total sale{totalSales !== 1 ? 's' : ''}</span></div>
-        <div className="cs-kpi"><span className="cs-kpi-n">{activeCount}</span><span className="cs-kpi-l">product{activeCount !== 1 ? 's' : ''} listed</span></div>
-        <div className="cs-kpi"><span className="cs-kpi-n">{anyAvailable ? '•' : '—'}</span><span className="cs-kpi-l">{anyAvailable ? 'ready to withdraw' : 'none clear yet'}</span></div>
+        <div className="cs-kpi"><span className="cs-kpi-ic" aria-hidden="true">🛒</span><span className="cs-kpi-n">{totalSales}</span><span className="cs-kpi-l">total sale{totalSales !== 1 ? 's' : ''}</span></div>
+        <div className="cs-kpi"><span className="cs-kpi-ic" aria-hidden="true">📦</span><span className="cs-kpi-n">{activeCount}</span><span className="cs-kpi-l">product{activeCount !== 1 ? 's' : ''} listed</span></div>
+        <div className="cs-kpi"><span className="cs-kpi-ic" aria-hidden="true">💰</span><span className="cs-kpi-n">{primaryCur ? compact(earnings.byCurrency[primaryCur].net || 0) : 0}</span><span className="cs-kpi-l">lifetime earned{primaryCur ? ` (${primaryCur})` : ''}</span></div>
       </div>
 
       {earnings?.audience?.paying > 0 && (
@@ -146,7 +161,7 @@ export default function CreatorStudio({ onBack }) {
           <div className="cs-earn-grid">
             {Object.entries(taught.byCurrency).map(([c, v]) => (
               <div key={c} className="cs-earn-card">
-                <span className="cs-earn-net">{formatMoney(v.net, c)}</span>
+                <span className="cs-earn-net">{formatBalance(v.net, c)}</span>
                 <span className="cs-earn-lbl">attributed · {v.sales} sale{v.sales !== 1 ? 's' : ''}</span>
               </div>
             ))}
@@ -155,7 +170,7 @@ export default function CreatorStudio({ onBack }) {
             <div className="cs-inst-list" style={{ marginTop: '10px' }}>
               <div className="cs-inst-head" aria-hidden="true"><span>Course</span><span>Sales</span><span>Attributed</span></div>
               {Object.values(taught.byListing).sort((a, b) => b.net - a.net).map((l) => (
-                <div key={l.listingId} className="cs-inst-row"><span className="cs-inst-name">{l.title}</span><span>{l.sales}</span><span className="cs-inst-net">{formatMoney(l.net, l.currency)}</span></div>
+                <div key={l.listingId} className="cs-inst-row"><span className="cs-inst-name">{l.title}</span><span>{l.sales}</span><span className="cs-inst-net">{formatBalance(l.net, l.currency)}</span></div>
               ))}
             </div>
           )}
@@ -171,26 +186,25 @@ export default function CreatorStudio({ onBack }) {
               <div key={i.instructorId || i.name} className="cs-inst-row">
                 <span className="cs-inst-name">{i.name}</span>
                 <span>{i.sales}</span>
-                <span className="cs-inst-net">{formatMoney(i.net, i.currency)}</span>
+                <span className="cs-inst-net">{formatBalance(i.net, i.currency)}</span>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {cur.length > 0 && (
+      {cur.length > 1 && (
         <div className="cs-earnings">
-          <h3>Your earnings</h3>
+          <h3>Earnings by currency</h3>
           <div className="cs-earn-grid">
             {cur.map(([c, v]) => (
               <div key={c} className="cs-earn-card">
-                <span className="cs-earn-net">{formatMoney(v.available || 0, c)}</span>
-                <span className="cs-earn-lbl">available to withdraw · {v.sales} sale{v.sales !== 1 ? 's' : ''}</span>
-                <span className="cs-earn-pending">{formatMoney(v.pendingSettlement || 0, c)} clearing{(v.requested || 0) > 0 ? ` · ${formatMoney(v.requested, c)} requested` : ''}{(v.paid || 0) > 0 ? ` · ${formatMoney(v.paid, c)} withdrawn` : ''}</span>
+                <span className="cs-earn-net">{formatBalance(v.available || 0, c)}</span>
+                <span className="cs-earn-lbl">available · {v.sales} sale{v.sales !== 1 ? 's' : ''}</span>
+                <span className="cs-earn-pending">{formatBalance(v.pendingSettlement || 0, c)} clearing{(v.requested || 0) > 0 ? ` · ${formatBalance(v.requested, c)} requested` : ''}{(v.paid || 0) > 0 ? ` · ${formatBalance(v.paid, c)} withdrawn` : ''}</span>
               </div>
             ))}
           </div>
-          {anyAvailable && <button className="course-open" disabled={busy} onClick={payout}>{busy ? 'Requesting…' : 'Withdraw available'}</button>}
         </div>
       )}
 
@@ -202,7 +216,7 @@ export default function CreatorStudio({ onBack }) {
             {withdrawals.map((w) => (
               <div key={w.id} className="cs-wd-row">
                 <span className="cs-wd-date">{new Date(w.createdAt).toLocaleDateString()}</span>
-                <span className="cs-wd-amt">{formatMoney(w.amount, w.currency)}</span>
+                <span className="cs-wd-amt">{formatBalance(w.amount, w.currency)}</span>
                 <span className="cs-wd-method">{w.methodLabel || '—'}</span>
                 <span className={`cs-wd-status s-${w.status}`}>{w.status.replace('_', ' ')}</span>
               </div>
@@ -266,6 +280,7 @@ export default function CreatorStudio({ onBack }) {
         )}
       </div>
 
+      <div className="cs-panel">
       <h3>List a new product</h3>
       <form className="studio-form" onSubmit={create}>
         <input className="ask-input" placeholder="Product title, e.g. Statistics Crash Course" value={f.title} onChange={set('title')} disabled={busy} />
@@ -282,7 +297,9 @@ export default function CreatorStudio({ onBack }) {
       </form>
       {msg && <p className="studio-msg">{msg}</p>}
       {err && <p className="error">{err}</p>}
+      </div>
 
+      <div className="cs-panel">
       <h3 className="studio-pub-h">Product performance</h3>
       {products.length === 0 ? <p className="studio-sub">None yet — list one above.</p> : (
         <div className="cs-perf">
@@ -300,6 +317,7 @@ export default function CreatorStudio({ onBack }) {
           ))}
         </div>
       )}
+      </div>
     </section>
   );
 }

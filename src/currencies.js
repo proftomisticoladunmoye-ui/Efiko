@@ -30,3 +30,10 @@ export function formatMoney(amount, code = 'NGN') {
   const sep = /[A-Za-z]$/.test(sym) ? ' ' : '';
   return `${sym}${sep}${Number(amount).toLocaleString()}`;
 }
+
+// Like formatMoney but for balances/amounts where zero is a real value (shows "₦0", not "Free").
+export function formatBalance(amount, code = 'NGN') {
+  const sym = MAP[code]?.symbol || `${code} `;
+  const sep = /[A-Za-z]$/.test(sym) ? ' ' : '';
+  return `${sym}${sep}${Number(amount || 0).toLocaleString()}`;
+}
