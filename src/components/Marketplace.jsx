@@ -265,7 +265,7 @@ export default function Marketplace({ signedIn, onSignIn, onGoSection, onOpenOri
                 <span className="opp-seller-ic" aria-hidden="true">{sellerIcon}</span>
                 {sellerName}{isEfiko && <span className="opp-verified" title="Official EFIKO course">✓</span>}
               </span>
-              {l.description && <p className="opp-desc">{l.description}</p>}
+              <p className="opp-desc">{l.description?.trim() || `${isEfiko ? 'An official EFIKO' : `A ${sellerName}`} course — learn at your own pace, online or offline${l.courseId ? ', with quizzes and a certificate on completion' : ''}.`}</p>
               <div className="opp-actions">
                 {owned
                   ? (l.courseId
