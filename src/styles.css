@@ -1823,3 +1823,52 @@ button.set-link:hover { border-color: var(--brand-2); }
 .lesson-video figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); text-align: center; }
 /* @supports fallback for very old engines without aspect-ratio */
 @supports not (aspect-ratio: 1) { .yt-frame { height: 0; padding-bottom: 56.25%; } }
+
+/* ============ Creator Playbook (visual guide) ============ */
+.cg { border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; margin: 14px 0 20px; }
+.cg-bar { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; background: linear-gradient(135deg, rgba(14,122,56,.10), rgba(34,197,94,.06));
+  border: 0; cursor: pointer; text-align: left; }
+.cg-bar-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cg-bar-ic { font-size: 22px; flex-shrink: 0; }
+.cg-bar-title { display: block; font-weight: 700; font-size: 15px; color: var(--ink); }
+.cg-bar-sub { display: block; font-size: 12.5px; color: var(--muted); }
+.cg-bar-chev { color: var(--brand); font-size: 12px; flex-shrink: 0; }
+.cg-body { padding: 4px 16px 18px; }
+
+/* Journey steps with a connecting rail */
+.cg-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.cg-step { position: relative; display: flex; flex-direction: column; }
+.cg-step-num { position: absolute; top: -8px; left: -4px; z-index: 2; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--brand); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 6px -1px rgba(14,122,56,.5); }
+.cg-step-card { flex: 1; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 16px 14px 14px; }
+.cg-step-ic { font-size: 22px; }
+.cg-step-title { margin: 6px 0 4px; font-size: 14.5px; }
+.cg-step-body { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+
+/* Money mechanics */
+.cg-money { display: flex; align-items: stretch; gap: 10px; margin: 16px 0 4px; flex-wrap: wrap; }
+.cg-money-tile { flex: 1 1 140px; background: var(--field); border: 1px solid var(--line); border-radius: 12px;
+  padding: 14px; text-align: center; display: flex; flex-direction: column; gap: 3px; }
+.cg-money-tile--go { background: linear-gradient(135deg, var(--brand), var(--brand-2)); border-color: transparent; }
+.cg-money-tile--go .cg-money-n, .cg-money-tile--go .cg-money-l { color: #fff; }
+.cg-money-n { font-family: 'Poppins', var(--font-head, sans-serif); font-weight: 800; font-size: 22px; color: var(--brand); line-height: 1; }
+.cg-money-l { font-size: 12px; color: var(--muted); }
+.cg-money-arrow { align-self: center; color: var(--brand); font-weight: 800; font-size: 18px; }
+
+/* Tips */
+.cg-tips { margin-top: 16px; }
+.cg-tips-h { margin: 0 0 8px; font-size: 14px; }
+.cg-tips-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cg-tip { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.4; }
+.cg-tip-ic { flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; margin-top: 1px; }
+.cg-tip.ok .cg-tip-ic { background: rgba(21,128,61,.15); color: var(--brand); }
+.cg-tip.no .cg-tip-ic { background: rgba(185,28,28,.12); color: var(--bad, #b91c1c); }
+
+@media (max-width: 560px) {
+  .cg-money-arrow { display: none; }
+  .cg-money-tile { flex-basis: 100%; }
+}
+:root[data-mode="lite"] .cg-bar { background: var(--field); }

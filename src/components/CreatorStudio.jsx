@@ -6,6 +6,7 @@ import { createCreatorListing, listMyCreatorListings, deleteCreatorListing, fetc
 import { me } from '../auth.js';
 import { CURRENCIES, formatMoney, formatBalance } from '../currencies.js';
 import MiniBarChart from './MiniBarChart.jsx';
+import CreatorGuide from './CreatorGuide.jsx';
 
 // Supported payout countries: currency + the payout method(s) that make sense locally, plus
 // mobile-money networks where relevant. Bank markets (NG/ZA) use the bank list from Flutterwave.
@@ -114,6 +115,8 @@ export default function CreatorStudio({ onBack }) {
       <button className="back" onClick={onBack}>← Marketplace</button>
       <h2>💼 Creator dashboard</h2>
       <p className="lib-sub">Sell your own courses, packs or resources. You keep {100 - (earnings?.feePct ?? 30)}% of every sale; earnings clear {earnings?.holdDays ?? 30} days after each purchase.</p>
+
+      <CreatorGuide feePct={earnings?.feePct ?? 30} holdDays={earnings?.holdDays ?? 30} />
 
       {cur.length > 0 && primaryCur && (
         <div className="cs-hero">
