@@ -1701,3 +1701,39 @@ button.set-link:hover { border-color: var(--brand-2); }
   content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 4px; border-radius: 3px;
   background: linear-gradient(var(--brand), var(--brand-2));
 }
+
+/* ============ Unified dashboard elevation (UI/UX refresh across screens) ============ */
+.dash-card, .dash-kpi, .dash-rec, .plan-card, .quick-card, .teach-card, .set-card {
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.dash-card:hover, .dash-kpi:hover, .dash-rec:hover, .quick-card:hover, .teach-card:hover, .set-card:hover {
+  transform: translateY(-2px); box-shadow: 0 8px 22px -12px rgba(0,0,0,.25); border-color: var(--brand);
+}
+.plan-card:hover { transform: translateY(-3px); box-shadow: 0 14px 34px -14px rgba(14,122,56,.28); }
+:root[data-mode="lite"] .dash-card:hover, :root[data-mode="lite"] .dash-kpi:hover,
+:root[data-mode="lite"] .plan-card:hover, :root[data-mode="lite"] .quick-card:hover { transform: none; box-shadow: none; }
+
+/* Accent-bar section headers on the learner dashboard */
+.dash-section-head h3 { position: relative; padding-left: 12px; }
+.dash-section-head h3::before {
+  content: ''; position: absolute; left: 0; top: 3px; bottom: 3px; width: 4px; border-radius: 3px;
+  background: linear-gradient(var(--brand), var(--brand-2));
+}
+
+/* ============ Operator Finance — refresh to match the card standard ============ */
+.op-fin-tile { transition: transform .15s ease, box-shadow .15s ease; }
+.op-fin-tile:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -12px rgba(0,0,0,.25); }
+.op-section h3 { position: relative; padding-left: 12px; }
+.op-section h3::before {
+  content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 4px; border-radius: 3px;
+  background: linear-gradient(var(--brand), var(--brand-2));
+}
+.op-fin h4 { position: relative; padding-left: 10px; }
+.op-fin h4::before {
+  content: ''; position: absolute; left: 0; top: 1px; bottom: 1px; width: 3px; border-radius: 2px; background: var(--brand-2);
+}
+
+/* Marketplace course cards — match the elevation standard */
+.opp-card { transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.opp-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgba(0,0,0,.28); border-color: var(--brand); }
+:root[data-mode="lite"] .opp-card:hover { transform: none; box-shadow: none; }
