@@ -18,7 +18,7 @@ const normEmail = (e) => String(e || '').toLowerCase().trim();
 // abilities is the server-vouched capability list the app renders navigation from.
 export const publicUser = (u) => {
   const view = { userId: u.userId, name: u.name, email: u.email, role: u.role,
-    segment: u.segment || null, accountType: u.accountType || 'learner' };
+    segment: u.segment || null, accountType: u.accountType || 'learner', emailOptOut: !!u.emailOptOut };
   return { ...view, abilities: abilitiesFor(view) };
 };
 

@@ -48,6 +48,16 @@ export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUse
   const [savingName, setSavingName] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [joinMsg, setJoinMsg] = useState(null);
+  const [emailOn, setEmailOn] = useState(!(user?.emailOptOut));
+  const [savingEmail, setSavingEmail] = useState(false);
+
+  async function toggleEmail() {
+    const next = !emailOn; setEmailOn(next); setSavingEmail(true);
+    try {
+      const gw = import.meta.env.VITE_GATEWAY || 'http://localhost:4100';
+      await fetch(`${gw}/me/email-prefs`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('efiko-user-token') || ''}` }, body: JSON.stringify({ optOut: !next }) });
+    } catch { setEmailOn(!next); /* revert on failure */ } finally { setSavingEmail(false); }
+  }
 
   async function joinInstitution() {
     const code = joinCode.trim();
@@ -171,6 +181,15 @@ export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUse
             <button className="set-name-save" onClick={joinInstitution} disabled={!joinCode.trim()}>Join</button>
           </div>
           {joinMsg && <p className="set-sub">{joinMsg}</p>}
+        </section>
+
+        <section className="set-card">
+          <h3>✉️ Email preferences</h3>
+          <p className="set-sub">Occasional emails from Efiko — a welcome, course-completion certificates, and the odd nudge to keep learning. No spam.</p>
+          <label className="set-toggle">
+            <input type="checkbox" checked={emailOn} onChange={toggleEmail} disabled={savingEmail} />
+            <span>{emailOn ? 'Emails on' : 'Emails off'}</span>
+          </label>
         </section>
 
         <section className="set-card">

@@ -1874,3 +1874,7 @@ button.set-link:hover { border-color: var(--brand-2); }
   .cg-money-tile { flex-basis: 100%; }
 }
 :root[data-mode="lite"] .cg-bar { background: var(--field); }
+
+/* Settings — email preference toggle */
+.set-toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 600; margin-top: 6px; }
+.set-toggle input { width: 18px; height: 18px; accent-color: var(--brand); cursor: pointer; }
