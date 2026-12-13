@@ -69,6 +69,9 @@ services:
         sync: false
       - key: EMAIL_UNSUB_SECRET
         sync: false
+      # Set to 1 to enable the automated daily re-engagement email sweep (needs email configured).
+      - key: FOLLOWUP_SWEEP
+        sync: false
       # Payments — bachs.io (billing + marketplace purchases + creator payouts). Set both keys in
       # the dashboard to activate live checkout and payouts. Webhook URL = <gateway>/billing/webhook
       # (serves both billing and marketplace purchase events).

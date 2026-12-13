@@ -1817,4 +1817,15 @@ server.listen(PORT, () => {
   seedFromEnv().catch((e) => console.error('[seed] failed:', e.message));
   // Bootstrap the first platform operator (you) from OPERATOR_EMAIL/OPERATOR_PASSWORD.
   seedOperatorFromEnv().catch((e) => console.error('[seed operator] failed:', e.message));
+  // Automated re-engagement follow-ups. Ships DISABLED — enable with FOLLOWUP_SWEEP=1 (and a
+  // configured email provider). Runs ~2 min after boot, then daily; each user is nudged once.
+  if (process.env.FOLLOWUP_SWEEP === '1' && emailConfigured()) {
+    const DAY = 24 * 60 * 60 * 1000;
+    const sweep = () => runReengagementSweep({ olderThanDays: Number(process.env.FOLLOWUP_AFTER_DAYS) || 3 })
+      .then((r) => console.log(`[followups] re-engagement sweep: ${JSON.stringify(r)}`))
+      .catch((e) => console.warn('[followups] sweep failed:', e.message));
+    setTimeout(sweep, 2 * 60 * 1000);
+    setInterval(sweep, DAY).unref?.();
+    console.log('[followups] automated re-engagement sweep enabled (daily).');
+  }
 });
