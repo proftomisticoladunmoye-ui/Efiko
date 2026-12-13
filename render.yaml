@@ -62,6 +62,13 @@ services:
       # Persistence — Neon/Postgres connection string (durable accounts/branding/lessons)
       - key: DATABASE_URL
         sync: false
+      # Follow-up emails (welcome / completion / re-engagement). Dormant unless RESEND_API_KEY set.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_UNSUB_SECRET
+        sync: false
       # Payments — bachs.io (billing + marketplace purchases + creator payouts). Set both keys in
       # the dashboard to activate live checkout and payouts. Webhook URL = <gateway>/billing/webhook
       # (serves both billing and marketplace purchase events).

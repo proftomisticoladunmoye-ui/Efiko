@@ -16,7 +16,8 @@ import { evaluateTeachBack as evaluateWhiteboardTeachBack } from './core/ai/teac
 import { getClient, FAST_MODEL } from './core/ai/client.js';
 import { generateLesson, isConfigured as alweAuthorConfigured } from './core/alwe/sceneGenerator.js';
 import { addAlweLesson, getAlweLesson, listAlweLessons } from './core/alwe/lessons.js';
-import { createUser, authenticate, getUser, publicUser, countUsers, findByRefCode, ensureRefCode, setReferredBy, updateProfile } from './core/users.js';
+import { createUser, authenticate, getUser, publicUser, countUsers, findByRefCode, ensureRefCode, setReferredBy, updateProfile, setEmailOptOut } from './core/users.js';
+import { sendWelcome, sendCompletion, runReengagementSweep, applyUnsubscribe, emailConfigured } from './core/followups.js';
 import { listCourses, getCourse, courseIdOf } from './core/courses.js';
 import { recordProgress, progressForUsers, getProgress, listProgress } from './core/progress.js';
 import { issueCertificate, listCertificates, verifyBySerial, countCertificates } from './core/certificates.js';
@@ -867,6 +868,8 @@ const server = createServer(async (req, res) => {
     }
     const cert = await issueCertificate({ userId: user.userId, userName: user.name, courseId: id, courseTitle: course.title, score: p.bestQuizPct, competencies: course.competencies || [], hours: course.estimatedHours || null, issuer: 'EFIKO', kind: 'original' });
     await gamifyAward(user.userId, 'certificate').catch(() => {});
+    // Completion follow-up email (fire-and-forget; dormant unless email is configured).
+    sendCompletion(user.userId, { courseTitle: course.title }).catch(() => {});
     return json(res, 200, { certificate: cert });
   }
   if (req.method === 'GET' && url.pathname.match(/^\/originals\/[^/]+$/)) {
@@ -1130,6 +1133,8 @@ const server = createServer(async (req, res) => {
           await gamifyAward(referrer.userId, 'referral').catch(() => {});
         }
       }
+      // Welcome follow-up email (fire-and-forget; dormant unless RESEND_API_KEY is set).
+      sendWelcome(u.userId).catch(() => {});
       return json(res, 200, { token: signToken({ userId: u.userId, role: u.role }), user: publicUser(u) });
     } catch (e) {
       return json(res, 400, { error: e.message });
@@ -1358,6 +1363,34 @@ const server = createServer(async (req, res) => {
     try { await handleBachsMarketWebhook(event); } catch (e) { console.warn('[market] webhook handle failed:', e.message); }
     try { await handleWebhook(event); } catch (e) { console.warn('[billing] webhook handle failed:', e.message); }
     return json(res, 200, { received: true });
+  }
+
+  // --- Follow-up / lifecycle emails ---
+  // Public one-click unsubscribe (token-verified; no login needed). Returns a simple HTML page.
+  if (req.method === 'GET' && url.pathname === '/email/unsubscribe') {
+    const uid = url.searchParams.get('u'); const tok = url.searchParams.get('t');
+    const ok = await applyUnsubscribe(uid, tok);
+    const msg = ok ? 'You have been unsubscribed from Efiko emails.' : 'This unsubscribe link is invalid or has expired.';
+    res.writeHead(ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Efiko — Email preferences</title></head><body style="font-family:Inter,Arial,sans-serif;background:#f4f6f5;color:#111827;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;"><div style="max-width:420px;text-align:center;background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:32px;"><div style="font-family:Poppins,Arial,sans-serif;font-weight:800;font-size:22px;color:#0E7A38;margin-bottom:12px;">Efiko</div><p style="font-size:15px;line-height:1.6;">${msg}</p><a href="https://efikolearn.online/" style="color:#0E7A38;font-weight:600;">Back to Efiko</a></div></body></html>`);
+  }
+  // Signed-in user sets their own email preference (opt in/out).
+  if (req.method === 'POST' && url.pathname === '/me/email-prefs') {
+    const u = await authedUser(req);
+    if (!u) return json(res, 401, { error: 'unauthorized' });
+    const { optOut } = await readBody(req);
+    await setEmailOptOut(u.userId, !!optOut);
+    return json(res, 200, { ok: true, optOut: !!optOut });
+  }
+  // Operator-triggered re-engagement sweep (one-time nudge per eligible user).
+  if (req.method === 'POST' && url.pathname === '/operator/followups/run') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator key required' });
+    const body = await readBody(req).catch(() => ({}));
+    return json(res, 200, await runReengagementSweep({ olderThanDays: Number(body?.olderThanDays) || 3, limit: Number(body?.limit) || 200 }));
+  }
+  if (req.method === 'GET' && url.pathname === '/operator/email/status') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator key required' });
+    return json(res, 200, { configured: emailConfigured() });
   }
 
   // Announcements a learner sees in-app (audience-filtered by their account type). Public:

@@ -102,6 +102,31 @@ export async function updateProfile(userId, { name } = {}) {
   return u;
 }
 
+// --- Email follow-ups: opt-out + send tracking (so we never spam or email opted-out users) ---
+export async function setEmailOptOut(userId, optOut) {
+  const u = await getUser(userId);
+  if (!u) return null;
+  u.emailOptOut = !!optOut;
+  await kvPut(COLL, u.userId, u);
+  return u;
+}
+// Record that a given follow-up was sent (e.g. 'welcomedAt', 'reengagedAt') to rate-limit.
+export async function markEmailed(userId, field) {
+  const u = await getUser(userId);
+  if (!u || !field) return null;
+  u[field] = Date.now();
+  await kvPut(COLL, u.userId, u);
+  return u;
+}
+// Candidates for a one-time re-engagement nudge: real email, signed up before the cutoff, not
+// opted out, and not already re-engaged. (One-time, so it never becomes a spam loop.)
+export async function usersForReengagement({ olderThanDays = 3, limit = 200 } = {}) {
+  const cutoff = Date.now() - olderThanDays * 24 * 60 * 60 * 1000;
+  return (await kvAll(COLL))
+    .filter((u) => u.email && !u.emailOptOut && !u.reengagedAt && (u.createdAt || 0) < cutoff)
+    .slice(0, limit);
+}
+
 export async function authenticate(email, password) {
   const u = await findByEmail(email);
   if (!u || !verifyPassword(password, u.passwordHash)) return null;
