@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { listOriginals, getOriginal, claimOriginalCertificate, synthesizeVoice, evaluateTeachBack, listPathways, fetchPathwayProgress, claimPathwayCertificate } from '../originals.js';
 import { reportProgress } from '../progress.js';
 import CertificateCard from './CertificateCard.jsx';
+import CourseCover from './CourseCover.jsx';
 import ShareButton from './ShareButton.jsx';
 
 // --- a small reusable multiple-choice quiz ---
@@ -350,7 +351,7 @@ export default function Originals({ onAsk, signedIn, onSignIn, openId, onOpened 
           <div key={c.courseId} className="o-course-card" role="button" tabIndex={0}
             onClick={() => open(c.courseId)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(c.courseId); } }}>
-            <span className="o-badge">⭐ Original</span>
+            <CourseCover title={`${c.title} ${c.category || ''}`} badge="⭐ Original" className="o-cover" />
             <span className="o-card-title">{c.title}</span>
             {c.subtitle && <span className="o-card-sub">{c.subtitle}</span>}
             <span className="o-card-meta">{[c.category, c.level].filter(Boolean).join(' · ')}</span>

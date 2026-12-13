@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { listListings, listPurchases, buyListing, verifyPurchase, startCharge, pollCharge, fetchCardKey, encryptCard } from '../marketplace.js';
 import { formatMoney as price } from '../currencies.js';
 import CreatorStudio from './CreatorStudio.jsx';
+import CourseCover from './CourseCover.jsx';
 
 // Mobile-money support by currency (country dial code + networks) for v4 checkout.
 const MOMO = {
@@ -224,7 +225,7 @@ export default function Marketplace({ signedIn, onSignIn, onGoSection, onOpenOri
         {signedIn && <button className="course-enrol" onClick={() => setSellMode(true)}>💼 Sell on EFIKO</button>}
       </div>
       <p className="lib-sub">Premium courses, packs and resources from institutions and creators. Buy once, learn anytime — even offline.</p>
-      {!payments.live && !payments.v4 && <p className="market-demo">🧪 Demo checkout — live payments (Flutterwave) activate once keys are added. No real charge is made.</p>}
+      {!payments.live && !payments.v4 && <p className="market-demo">🧪 Demo checkout — live payments activate once the provider is configured. No real charge is made.</p>}
 
       {loaded && listings.length === 0 && <p className="career-empty">No listings yet. Institutions and creators can list here — tap “Sell on EFIKO”.</p>}
 
@@ -234,7 +235,8 @@ export default function Marketplace({ signedIn, onSignIn, onGoSection, onOpenOri
           const by = l.ownerId === 'efiko' ? '⭐ EFIKO Premium' : (l.ownerType === 'creator' ? `by ${l.creatorName || 'a creator'}` : (l.ownerType === 'org' ? 'Institution' : null));
           const deliverable = owned && purchases.find((p) => p.listingId === l.id)?.deliverableUrl;
           return (
-            <article key={l.id} className="opp-card">
+            <article key={l.id} className="opp-card opp-card-cover">
+              <CourseCover title={l.title} badge={l.ownerId === 'efiko' ? '⭐ Premium' : null} />
               <div className="opp-head">
                 <span className="market-price">{price(l.price, l.currency)}</span>
                 {owned && <span className="market-owned">✓ Owned</span>}

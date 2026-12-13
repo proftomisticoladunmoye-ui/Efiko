@@ -1737,3 +1737,26 @@ button.set-link:hover { border-color: var(--brand-2); }
 .opp-card { transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
 .opp-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgba(0,0,0,.28); border-color: var(--brand); }
 :root[data-mode="lite"] .opp-card:hover { transform: none; box-shadow: none; }
+
+/* ============ Course cover art (deterministic, from title) ============ */
+.course-cover {
+  position: relative; height: 128px; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; border-radius: 12px;
+}
+.course-cover::after { /* soft vignette for depth */
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(circle at 70% 20%, rgba(255,255,255,.22), transparent 60%);
+}
+.course-cover-ic { font-size: 52px; line-height: 1; filter: drop-shadow(0 3px 8px rgba(0,0,0,.28)); z-index: 1; }
+.course-cover-badge {
+  position: absolute; top: 10px; left: 10px; z-index: 2;
+  background: rgba(0,0,0,.32); color: #fff; font-size: 11px; font-weight: 700;
+  padding: 3px 9px; border-radius: 999px; backdrop-filter: blur(4px);
+}
+/* Flush banner inside a padded card */
+.opp-card-cover { overflow: hidden; }
+.opp-card-cover .course-cover { margin: -14px -14px 12px; border-radius: 11px 11px 0 0; }
+
+/* Course cover inside the Originals catalog cards (flush top banner) */
+.o-course-card { overflow: hidden; }
+.o-course-card .o-cover { height: 112px; margin: -16px -16px 4px; border-radius: 13px 13px 0 0; }
