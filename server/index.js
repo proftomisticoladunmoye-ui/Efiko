@@ -31,7 +31,7 @@ import { createOpportunity, listOpportunities, listOpportunitiesByOrg, deleteOpp
 import { refreshAggregated, listAggregated, refreshIfStale, lastRun } from './core/careers/aggregator.js';
 import { oppSkills, suggestCoursesForOpportunity, userSkills, rankBySkills, resetCourseIndex } from './core/careers/skills.js';
 import { createGroup, getGroup, listGroups, isMember, joinGroup, leaveGroup, listMembers, myGroups, addPost, listPosts, deletePost } from './core/community.js';
-import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, requestPayout, listWithdrawals, listPendingWithdrawals, transitionWithdrawal, platformFeePct, getFeePct, saveFeePct, getHoldDays, saveHoldDays, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
+import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, requestPayout, listWithdrawals, listPendingWithdrawals, transitionWithdrawal, getPlatformFinance, platformFeePct, getFeePct, saveFeePct, getHoldDays, saveHoldDays, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
 import { v4Configured, v4Env, v4EncryptionKey } from './core/paymentsV4.js';
 const v4CardReady = () => v4Configured() && !!v4EncryptionKey();
 import { paymentsProvider, paymentsLive, paymentsPublicKey, listBanks, resolveAccount, initiateTransfer, verifyWebhook } from './core/payments.js';
@@ -1441,6 +1441,11 @@ const server = createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/operator/withdrawals') {
     if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
     return json(res, 200, { withdrawals: await listPendingWithdrawals() });
+  }
+  // Operator: platform finance overview (GMV, fees, settlement liability, withdrawal queue).
+  if (req.method === 'GET' && url.pathname === '/operator/finance') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    return json(res, 200, { finance: await getPlatformFinance(), pendingWithdrawals: await listPendingWithdrawals() });
   }
 
   // Public branding for the app's white-label theming.

@@ -6,6 +6,10 @@
 import { useState, useEffect, useCallback } from 'react';
 
 const GATEWAY = import.meta.env.VITE_GATEWAY || 'http://localhost:4100';
+// Operator-driven withdrawal transitions (excludes 'paid', which goes through the disbursement flow).
+const WD_NEXT = { pending: ['under_review', 'rejected'], under_review: ['approved', 'rejected'], approved: ['processing', 'rejected'], processing: ['failed'] };
+const WD_LABEL = { under_review: 'Review', approved: 'Approve', processing: 'Process', rejected: 'Reject', failed: 'Mark failed' };
+const fmtMoney = (n, c) => `${c} ${Number(n || 0).toLocaleString()}`;
 const TOKEN_KEY = 'efiko-operator-token';
 
 const STATUS_LABEL = { draft: 'Draft', in_review: 'In review', published: 'Published', archived: 'Archived' };
@@ -27,6 +31,9 @@ export default function OperatorConsole({ onExit }) {
   const [gen, setGen] = useState({ topic: '', audience: 'African university students', hours: 2, level: 'beginner' });
   const [anns, setAnns] = useState([]);
   const [annForm, setAnnForm] = useState({ title: '', body: '', cta: '', ctaSection: 'market', audience: 'learner' });
+  const [finance, setFinance] = useState(null);
+  const [pendingWds, setPendingWds] = useState([]);
+  const [cfg, setCfg] = useState({ platformPct: '', holdDays: '' });
 
   const authed = useCallback((path, opts = {}) => fetch(`${GATEWAY}${path}`, {
     ...opts,
@@ -47,6 +54,32 @@ export default function OperatorConsole({ onExit }) {
   const loadAnns = useCallback(async () => {
     try { const r = await authed('/operator/announcements'); if (r.ok) setAnns((await r.json()).announcements || []); } catch { /* offline */ }
   }, [authed]);
+  const loadFinance = useCallback(async () => {
+    try { const r = await authed('/operator/finance'); if (r.ok) { const d = await r.json(); setFinance(d.finance); setPendingWds(d.pendingWithdrawals || []); setCfg({ platformPct: String(d.finance?.feePct ?? ''), holdDays: String(d.finance?.holdDays ?? '') }); } } catch { /* offline */ }
+  }, [authed]);
+
+  async function saveCfg(e) {
+    e.preventDefault(); setBusy(true); setNote(null);
+    try {
+      await authed('/operator/revenue-share', { method: 'POST', body: JSON.stringify({ platformPct: Number(cfg.platformPct) }) });
+      await authed('/operator/settlement', { method: 'POST', body: JSON.stringify({ holdDays: Number(cfg.holdDays) }) });
+      await loadFinance(); setNote('✓ Finance settings saved.');
+    } catch { setNote('⚠ Could not save settings.'); } finally { setBusy(false); }
+  }
+  async function wdTransition(id, status) {
+    setNote(null);
+    try { const r = await authed('/operator/withdrawals/transition', { method: 'POST', body: JSON.stringify({ id, status }) });
+      if (r.ok) { await loadFinance(); setNote(`✓ Withdrawal → ${status.replace('_', ' ')}`); }
+      else { const d = await r.json().catch(() => ({})); setNote(`⚠ ${d.error || 'failed'}`); }
+    } catch { setNote('⚠ failed'); }
+  }
+  async function markWdPaid(w) {
+    setNote(null);
+    try { const r = await authed('/operator/payouts/mark-paid', { method: 'POST', body: JSON.stringify({ creatorId: w.ownerId, currency: w.currency }) });
+      if (r.ok) { await loadFinance(); await loadPayouts(); setNote('✓ Marked paid.'); }
+      else { const d = await r.json().catch(() => ({})); setNote(`⚠ ${d.error || 'failed'}`); }
+    } catch { setNote('⚠ failed'); }
+  }
 
   async function postAnn(e) {
     e.preventDefault();
@@ -73,6 +106,9 @@ export default function OperatorConsole({ onExit }) {
       } catch { /* gateway down */ }
     })();
   }, []); // eslint-disable-line
+
+  // Load finance data when its tab is first opened.
+  useEffect(() => { if (token && tab === 'finance' && !finance) loadFinance(); }, [token, tab]); // eslint-disable-line
 
   async function login(e) {
     e.preventDefault();
@@ -172,7 +208,7 @@ export default function OperatorConsole({ onExit }) {
       </div>
 
       <div className="op-tabs">
-        {['overview', 'originals', 'payouts', 'announcements', 'careers'].map((t) => (
+        {['overview', 'originals', 'finance', 'payouts', 'announcements', 'careers'].map((t) => (
           <button key={t} className={`op-tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>
             {t === 'overview' ? 'Overview' : t === 'originals' ? `Originals${reviewQueue.length ? ` (${reviewQueue.length})` : ''}` : t === 'payouts' ? `Payouts${(payouts?.length) ? ` (${payouts.length})` : ''}` : t === 'announcements' ? 'Announcements' : 'Careers'}
           </button>
@@ -239,6 +275,61 @@ export default function OperatorConsole({ onExit }) {
               <button className="ghost" onClick={() => setStatus(c.courseId, 'draft')}>Unpublish</button>
             </div>
           ))}
+        </div>
+      )}
+
+      {tab === 'finance' && (
+        <div className="op-section">
+          <h3>Platform finance</h3>
+          {!finance ? <p className="admin-sub">Loading…</p> : (
+            <>
+              <p className="admin-sub">{finance.sales} sale{finance.sales !== 1 ? 's' : ''} · {finance.creators} creator{finance.creators !== 1 ? 's' : ''} · {finance.buyers} buyer{finance.buyers !== 1 ? 's' : ''}</p>
+              {Object.keys(finance.byCurrency).length === 0
+                ? <p className="admin-sub">No marketplace sales yet.</p>
+                : Object.entries(finance.byCurrency).map(([c, v]) => (
+                  <div key={c} className="op-fin">
+                    <h4>{c}</h4>
+                    <div className="op-fin-grid">
+                      <div className="op-fin-tile"><span className="n">{fmtMoney(v.gmv, c)}</span><span className="l">GMV (gross)</span></div>
+                      <div className="op-fin-tile good"><span className="n">{fmtMoney(v.fees, c)}</span><span className="l">platform fees</span></div>
+                      <div className="op-fin-tile"><span className="n">{fmtMoney(v.creatorNet, c)}</span><span className="l">creator earnings</span></div>
+                      <div className="op-fin-tile warn"><span className="n">{fmtMoney(v.pendingSettlement, c)}</span><span className="l">settlement liability (held)</span></div>
+                      <div className="op-fin-tile"><span className="n">{fmtMoney(v.available, c)}</span><span className="l">available to withdraw</span></div>
+                      <div className="op-fin-tile"><span className="n">{fmtMoney(v.requested, c)}</span><span className="l">in withdrawal</span></div>
+                      <div className="op-fin-tile"><span className="n">{fmtMoney(v.paid, c)}</span><span className="l">paid out</span></div>
+                    </div>
+                  </div>
+                ))}
+
+              <form className="op-gen" onSubmit={saveCfg}>
+                <h4>Controls</h4>
+                <div className="opp-form-row">
+                  <label className="op-cfg">Platform fee %<input className="ask-input" type="number" min="0" max="100" value={cfg.platformPct} onChange={(e) => setCfg((s) => ({ ...s, platformPct: e.target.value }))} disabled={busy} /></label>
+                  <label className="op-cfg">Settlement hold (days)<input className="ask-input" type="number" min="0" max="180" value={cfg.holdDays} onChange={(e) => setCfg((s) => ({ ...s, holdDays: e.target.value }))} disabled={busy} /></label>
+                  <button className="admin-btn" type="submit" disabled={busy}>Save</button>
+                </div>
+                <p className="admin-sub">Creators keep {100 - (Number(cfg.platformPct) || 0)}%. Changes apply to future sales; already-settled dates don’t move.</p>
+              </form>
+
+              <h4>Withdrawal queue</h4>
+              {pendingWds.length === 0 ? <p className="admin-sub">No pending withdrawals.</p>
+                : pendingWds.map((w) => (
+                  <div key={w.id} className="op-course">
+                    <div>
+                      <strong>{fmtMoney(w.amount, w.currency)}</strong>
+                      <span className="op-meta">{w.ownerType} · {w.methodLabel || '⚠ no method on file'} · {new Date(w.createdAt).toLocaleDateString()}</span>
+                      <span className="op-meta">status: {w.status.replace('_', ' ')}</span>
+                    </div>
+                    <div className="op-course-actions">
+                      {(WD_NEXT[w.status] || []).map((s) => (
+                        <button key={s} className={s === 'rejected' || s === 'failed' ? 'ghost' : 'admin-btn'} onClick={() => wdTransition(w.id, s)}>{WD_LABEL[s]}</button>
+                      ))}
+                      {w.status === 'processing' && <button className="admin-btn" onClick={() => markWdPaid(w)}>Mark paid</button>}
+                    </div>
+                  </div>
+                ))}
+            </>
+          )}
         </div>
       )}
 

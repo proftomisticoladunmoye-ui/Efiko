@@ -256,6 +256,25 @@ export async function getCreatorEarnings(userId) {
   return { feePct: await getFeePct(), holdDays, byCurrency, byListing, audience, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
 }
 
+// Platform-wide finance overview (operator only). Aggregates the whole earnings ledger by
+// currency: GMV (gross), platform fees earned, creator net, and the settlement/withdrawal split.
+export async function getPlatformFinance() {
+  const rows = await kvAll(EARNINGS);
+  const holdDays = await getHoldDays();
+  const byCurrency = {};
+  const creators = new Set(); const buyers = new Set();
+  for (const e of rows) {
+    creators.add(e.creatorId); buyers.add(e.buyerId);
+    const c = (byCurrency[e.currency] ||= { gmv: 0, fees: 0, creatorNet: 0, pendingSettlement: 0, available: 0, requested: 0, paid: 0, sales: 0 });
+    c.gmv = money2(c.gmv + e.gross); c.fees = money2(c.fees + (e.fee || 0)); c.creatorNet = money2(c.creatorNet + e.net); c.sales++;
+    if (e.status === 'paid') c.paid = money2(c.paid + e.net);
+    else if (e.status === 'requested') c.requested = money2(c.requested + e.net);
+    else if (isSettled(e, holdDays)) c.available = money2(c.available + e.net);
+    else c.pendingSettlement = money2(c.pendingSettlement + e.net);
+  }
+  return { holdDays, feePct: await getFeePct(), byCurrency, creators: creators.size, buyers: buyers.size, sales: rows.length };
+}
+
 // Request a payout — flags this creator's pending earnings as requested (actual disbursement
 // is handled out-of-band via a Flutterwave transfer / manual payout). Returns requested totals.
 export async function requestPayout(userId) {
