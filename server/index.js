@@ -31,7 +31,7 @@ import { createOpportunity, listOpportunities, listOpportunitiesByOrg, deleteOpp
 import { refreshAggregated, listAggregated, refreshIfStale, lastRun } from './core/careers/aggregator.js';
 import { oppSkills, suggestCoursesForOpportunity, userSkills, rankBySkills, resetCourseIndex } from './core/careers/skills.js';
 import { createGroup, getGroup, listGroups, isMember, joinGroup, leaveGroup, listMembers, myGroups, addPost, listPosts, deletePost } from './core/community.js';
-import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, requestPayout, platformFeePct, getFeePct, saveFeePct, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
+import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, requestPayout, platformFeePct, getFeePct, saveFeePct, getHoldDays, saveHoldDays, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
 import { v4Configured, v4Env, v4EncryptionKey } from './core/paymentsV4.js';
 const v4CardReady = () => v4Configured() && !!v4EncryptionKey();
 import { paymentsProvider, paymentsLive, paymentsPublicKey, listBanks, resolveAccount, initiateTransfer, verifyWebhook } from './core/payments.js';
@@ -1145,6 +1145,16 @@ const server = createServer(async (req, res) => {
     if (!u) return json(res, 401, { error: 'unauthorized' });
     const [wallet, costs, history] = await Promise.all([getWallet(u.userId), getCosts(), creditLedger(u.userId, 60)]);
     return json(res, 200, { wallet, costs, ledger: history });
+  }
+  // Operator: view / set the settlement holding period (days before a creator's share clears).
+  if (req.method === 'GET' && url.pathname === '/operator/settlement') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    return json(res, 200, { holdDays: await getHoldDays() });
+  }
+  if (req.method === 'POST' && url.pathname === '/operator/settlement') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const { holdDays } = await readBody(req);
+    return json(res, 200, { holdDays: await saveHoldDays(holdDays) });
   }
   // Operator: view / set the marketplace revenue share (platform % — creator keeps the rest).
   if (req.method === 'GET' && url.pathname === '/operator/revenue-share') {

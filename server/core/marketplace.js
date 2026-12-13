@@ -55,6 +55,26 @@ export async function saveFeePct(platformPct) {
 export const platformFeePct = getFeePct; // async
 const money2 = (n) => Math.round(Number(n) * 100) / 100;
 
+// Settlement holding period (days). A creator's share stays in "pending settlement" for this many
+// days from the moment the payment cleared, then becomes available to withdraw — calculated
+// per-transaction, not per calendar month (spec Part C). Admin-configurable.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_HOLD_DAYS = Math.max(0, Number(process.env.SETTLEMENT_HOLD_DAYS) || 30);
+export async function getHoldDays() {
+  const c = await kvGet('config', 'settlement');
+  const v = c?.holdDays;
+  return (typeof v === 'number' && v >= 0 && v <= 180) ? v : DEFAULT_HOLD_DAYS;
+}
+export async function saveHoldDays(holdDays) {
+  const v = Math.min(180, Math.max(0, Math.floor(Number(holdDays) || 0)));
+  await kvPut('config', 'settlement', { holdDays: v, updatedAt: Date.now() });
+  return v;
+}
+// An earning is "available to withdraw" once it is still unpaid/unrequested AND its holding
+// period has elapsed. Earnings carry availableAt; older rows fall back to createdAt + hold.
+const earnAvailableAt = (e, holdDays) => e.availableAt ?? ((e.createdAt || 0) + holdDays * DAY_MS);
+const isSettled = (e, holdDays) => e.status === 'pending' && Date.now() >= earnAvailableAt(e, holdDays);
+
 // Supported pricing currencies (ISO 4217, all Flutterwave-payable). Keep in sync with
 // src/currencies.js on the client.
 const CURRENCIES = ['NGN', 'USD', 'GHS', 'KES', 'ZAR', 'UGX', 'TZS', 'RWF', 'XOF', 'EGP', 'EUR', 'GBP'];
@@ -191,10 +211,12 @@ async function recordPurchase(user, listing, pay) {
     const gross = listing.price;
     const feePct = await getFeePct();
     const fee = money2(gross * feePct / 100);
+    const now = Date.now();
+    const holdDays = await getHoldDays();
     await kvPut(EARNINGS, `earn_${rec.id}`, {
       id: `earn_${rec.id}`, purchaseId: rec.id, creatorId: listing.ownerId, listingId: listing.id, listingTitle: listing.title,
       buyerId: user.userId, gross, feePct, fee, net: money2(gross - fee), currency: listing.currency,
-      status: 'pending', createdAt: Date.now()
+      status: 'pending', createdAt: now, availableAt: now + holdDays * DAY_MS
     });
   }
   return rec;
@@ -203,22 +225,33 @@ async function recordPurchase(user, listing, pay) {
 // Creator earnings summary (per currency) + recent sales.
 export async function getCreatorEarnings(userId) {
   const rows = (await kvAll(EARNINGS)).filter((e) => e.creatorId === userId);
+  const holdDays = await getHoldDays();
   const byCurrency = {};
   const byListing = {}; // per-product performance (all-time), for the creator dashboard
   for (const e of rows) {
-    const c = (byCurrency[e.currency] ||= { gross: 0, net: 0, pending: 0, paid: 0, sales: 0 });
+    // pendingSettlement = still in the holding window; available = settled & withdrawable;
+    // requested = withdrawal in flight; paid = withdrawn.
+    const c = (byCurrency[e.currency] ||= { gross: 0, net: 0, pendingSettlement: 0, available: 0, requested: 0, paid: 0, pending: 0, sales: 0 });
     c.gross = money2(c.gross + e.gross); c.net = money2(c.net + e.net); c.sales++;
-    if (e.status === 'paid') c.paid = money2(c.paid + e.net); else c.pending = money2(c.pending + e.net);
+    if (e.status === 'paid') c.paid = money2(c.paid + e.net);
+    else if (e.status === 'requested') c.requested = money2(c.requested + e.net);
+    else if (isSettled(e, holdDays)) c.available = money2(c.available + e.net);
+    else c.pendingSettlement = money2(c.pendingSettlement + e.net);
+    c.pending = money2(c.pendingSettlement + c.available + c.requested); // unpaid total (back-compat)
     const L = (byListing[e.listingId] ||= { listingId: e.listingId, title: e.listingTitle, currency: e.currency, sales: 0, net: 0, gross: 0 });
     L.sales++; L.net = money2(L.net + e.net); L.gross = money2(L.gross + e.gross);
   }
-  return { feePct: await getFeePct(), byCurrency, byListing, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
+  return { feePct: await getFeePct(), holdDays, byCurrency, byListing, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
 }
 
 // Request a payout — flags this creator's pending earnings as requested (actual disbursement
 // is handled out-of-band via a Flutterwave transfer / manual payout). Returns requested totals.
 export async function requestPayout(userId) {
-  const rows = (await kvAll(EARNINGS)).filter((e) => e.creatorId === userId && e.status === 'pending');
+  const holdDays = await getHoldDays();
+  // Only SETTLED earnings (past their holding period) can be withdrawn — pending-settlement funds
+  // stay locked (spec Part C / K9).
+  const rows = (await kvAll(EARNINGS)).filter((e) => e.creatorId === userId && isSettled(e, holdDays));
+  if (!rows.length) return { requested: {}, count: 0, error: 'No settled funds yet — earnings become available 30 days after each sale.' };
   const requested = {};
   for (const e of rows) { e.status = 'requested'; e.requestedAt = Date.now(); await kvPut(EARNINGS, e.id, e); requested[e.currency] = money2((requested[e.currency] || 0) + e.net); }
   return { requested, count: rows.length };

@@ -89,7 +89,7 @@ export default function CreatorStudio({ onBack }) {
   }
 
   const cur = earnings ? Object.entries(earnings.byCurrency) : [];
-  const anyPending = cur.some(([, v]) => v.pending > 0);
+  const anyAvailable = cur.some(([, v]) => (v.available || 0) > 0);
   const activeCount = listings.length;
   const totalSales = earnings?.totalSales ?? 0;
   // Per-product performance: every product, with its sales + net (0 for ones that haven't sold).
@@ -102,12 +102,12 @@ export default function CreatorStudio({ onBack }) {
     <section className="market">
       <button className="back" onClick={onBack}>← Marketplace</button>
       <h2>💼 Creator dashboard</h2>
-      <p className="lib-sub">Sell your own courses, packs or resources. EFIKO takes a {earnings?.feePct ?? 20}% platform fee; you keep the rest.</p>
+      <p className="lib-sub">Sell your own courses, packs or resources. You keep {100 - (earnings?.feePct ?? 30)}% of every sale; earnings clear {earnings?.holdDays ?? 30} days after each purchase.</p>
 
       <div className="cs-kpis">
         <div className="cs-kpi"><span className="cs-kpi-n">{totalSales}</span><span className="cs-kpi-l">total sale{totalSales !== 1 ? 's' : ''}</span></div>
         <div className="cs-kpi"><span className="cs-kpi-n">{activeCount}</span><span className="cs-kpi-l">product{activeCount !== 1 ? 's' : ''} listed</span></div>
-        <div className="cs-kpi"><span className="cs-kpi-n">{cur.reduce((n, [, v]) => n + (v.pending > 0 ? 1 : 0), 0) > 0 ? '•' : '—'}</span><span className="cs-kpi-l">{anyPending ? 'payout ready' : 'no payout due'}</span></div>
+        <div className="cs-kpi"><span className="cs-kpi-n">{anyAvailable ? '•' : '—'}</span><span className="cs-kpi-l">{anyAvailable ? 'ready to withdraw' : 'none clear yet'}</span></div>
       </div>
 
       {cur.length > 0 && (
@@ -116,13 +116,13 @@ export default function CreatorStudio({ onBack }) {
           <div className="cs-earn-grid">
             {cur.map(([c, v]) => (
               <div key={c} className="cs-earn-card">
-                <span className="cs-earn-net">{formatMoney(v.net, c)}</span>
-                <span className="cs-earn-lbl">earned · {v.sales} sale{v.sales !== 1 ? 's' : ''}</span>
-                <span className="cs-earn-pending">{formatMoney(v.pending, c)} pending</span>
+                <span className="cs-earn-net">{formatMoney(v.available || 0, c)}</span>
+                <span className="cs-earn-lbl">available to withdraw · {v.sales} sale{v.sales !== 1 ? 's' : ''}</span>
+                <span className="cs-earn-pending">{formatMoney(v.pendingSettlement || 0, c)} clearing{(v.requested || 0) > 0 ? ` · ${formatMoney(v.requested, c)} requested` : ''}{(v.paid || 0) > 0 ? ` · ${formatMoney(v.paid, c)} withdrawn` : ''}</span>
               </div>
             ))}
           </div>
-          {anyPending && <button className="course-open" disabled={busy} onClick={payout}>{busy ? 'Requesting…' : 'Request payout'}</button>}
+          {anyAvailable && <button className="course-open" disabled={busy} onClick={payout}>{busy ? 'Requesting…' : 'Withdraw available'}</button>}
         </div>
       )}
 
