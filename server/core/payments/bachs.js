@@ -50,6 +50,54 @@ export function isPaid(status) { return ['succeeded', 'accepted', 'overpaid'].in
 
 // Verify a webhook. Returns the parsed event on success, or null if the signature/timestamp is
 // invalid. Pass the RAW (unparsed) body string and the request headers.
+// ── Payouts / disbursements ───────────────────────────────────────────────────────────────────
+// bachs supports sending money out (creator earnings → their bank/mobile-money). Modelled on the
+// same REST conventions as checkout above: Bearer auth, /v1 base, Idempotency-Key. Field names
+// follow bachs' documented payout resource; adjust ONLY if their live docs differ — this stays
+// dormant until BACHS_SECRET_KEY is set, so nothing claims to pay out before it's wired to a key.
+
+// Banks/channels available for a destination country (for the operator's payout picker).
+export async function listPayoutBanks(country = 'NG') {
+  try {
+    const d = await api(`/v1/payout-banks?country=${encodeURIComponent(country)}`);
+    const banks = (d.banks || d.data || []).map((b) => ({ code: b.code || b.bank_code || b.id, name: b.name || b.bank_name }));
+    return { ok: true, banks };
+  } catch (e) {
+    return { ok: false, banks: [], detail: e.message };
+  }
+}
+
+// Send a payout. `d` = destination { accountNumber, bankCode, accountName?, channel? };
+// `channel` is 'bank' (default) or 'mobile_money'. Returns the dispatcher's standard shape.
+export async function createPayout(d, { amount, currency, reference, narration }) {
+  const body = {
+    amount: String(amount),
+    currency,
+    reference,
+    narration: narration || 'EFIKO creator payout',
+    destination: {
+      type: d.channel === 'mobile_money' ? 'mobile_money' : 'bank_account',
+      bank_code: d.bankCode,
+      account_number: d.accountNumber,
+      ...(d.accountName ? { account_name: d.accountName } : {})
+    }
+  };
+  try {
+    const r = await api('/v1/payouts', { method: 'POST', body, idempotencyKey: reference });
+    return {
+      ok: true,
+      transferId: r.payout_id || r.id,
+      status: r.status || 'processing',
+      recipientName: r.destination?.account_name || d.accountName || null,
+      raw: r
+    };
+  } catch (e) {
+    return { ok: false, detail: e.message };
+  }
+}
+
+export async function getPayout(payoutId) { return api(`/v1/payouts/${encodeURIComponent(payoutId)}`); }
+
 export function verifyWebhook(rawBody, headers) {
   const secret = WEBHOOK_SECRET();
   if (!secret) return null;

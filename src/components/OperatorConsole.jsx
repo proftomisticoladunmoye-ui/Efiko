@@ -337,8 +337,8 @@ export default function OperatorConsole({ onExit }) {
         <div className="op-section">
           <h3>Creator payout requests</h3>
           <p className="admin-sub">{payoutsLive
-            ? 'Send via Flutterwave to transfer directly to the creator’s bank; final status confirms via webhook. “Mark paid” records a manual/out-of-band disbursement.'
-            : 'Live payments aren’t configured, so disburse manually and record it with “Mark paid”. Set Flutterwave keys to enable direct transfers.'}</p>
+            ? '“Send payout” transfers directly to the creator’s bank or mobile money via bachs; final status confirms via webhook. “Mark paid” records a manual/out-of-band disbursement.'
+            : 'Live payments aren’t configured, so disburse manually and record it with “Mark paid”. Set the bachs keys to enable direct transfers.'}</p>
           {payouts === null ? <p className="admin-sub">Loading…</p>
             : payouts.length === 0 ? <p className="admin-sub">No pending payout requests.</p>
               : payouts.map((p) => (
@@ -353,7 +353,7 @@ export default function OperatorConsole({ onExit }) {
                   </div>
                   <div className="op-course-actions">
                     <span className="op-amount">{p.currency} {p.net}</span>
-                    {payoutsLive && p.bank && <button className="admin-btn" onClick={() => markPaid(p, true)}>Send via Flutterwave</button>}
+                    {payoutsLive && p.bank && <button className="admin-btn" onClick={() => markPaid(p, true)}>Send payout</button>}
                     <button className="ghost" onClick={() => markPaid(p, false)}>Mark paid</button>
                   </div>
                 </div>
