@@ -1,6 +1,7 @@
 // EFIKO ALWE — Lesson Studio. A lecturer types a topic, Claude authors a full ALWE lesson
 // (validated server-side), they preview it in the real player, then publish it for
-// students. Voice is added later via the player's "Download voice" (offline pack).
+// students. Narration is ON by default and plays automatically for each scene; the lecturer
+// can switch it off here (students then get captions only). Offline voice packs still download.
 import { useEffect, useState, type ReactElement } from 'react';
 import type { LessonPackage } from '../types';
 import { generateLesson, publishLesson, listLessons, type LessonRow } from '../net/authoring';
@@ -16,6 +17,7 @@ export default function AlweStudio({ onExit }: { onExit?: () => void }): ReactEl
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [lessons, setLessons] = useState<LessonRow[]>([]);
+  const [voiceOn, setVoiceOn] = useState(true); // narration default: on for every lesson
 
   useEffect(() => { listLessons().then(setLessons); }, []);
 
@@ -29,6 +31,7 @@ export default function AlweStudio({ onExit }: { onExit?: () => void }): ReactEl
 
   async function preview(): Promise<void> {
     if (!draft) return;
+    draft.manifest.voice = voiceOn ? 'on' : 'off';
     await savePackage(draft, { pinned: false }); // store so the player can open it by id
     window.location.href = `${window.location.pathname}?alwe=${encodeURIComponent(draft.manifest.lessonId)}`;
   }
@@ -37,6 +40,7 @@ export default function AlweStudio({ onExit }: { onExit?: () => void }): ReactEl
     if (!draft) return;
     setPublishing(true); setErr(null);
     try {
+      draft.manifest.voice = voiceOn ? 'on' : 'off';
       await publishLesson(draft);
       setMsg('✓ Published — students can open it now.');
       setLessons(await listLessons());
@@ -75,6 +79,13 @@ export default function AlweStudio({ onExit }: { onExit?: () => void }): ReactEl
               return <li key={i}>{scene ? scene.title : (n.title || n.kind)}</li>;
             })}
           </ol>
+          <label className="alwe-voice-toggle">
+            <input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} />
+            <span>{voiceOn ? '🔊 Narration on' : '🔇 Narration off'}</span>
+            <small>{voiceOn
+              ? 'Each scene is narrated automatically. Students can still mute it on their device.'
+              : 'Students get captions only — turn this on to narrate every scene.'}</small>
+          </label>
           <div className="alwe-nav">
             <button className="ghost" onClick={preview}>▶ Preview in player</button>
             <button className="alwe-next" disabled={publishing} onClick={publish}>{publishing ? 'Publishing…' : 'Publish for students'}</button>

@@ -107,6 +107,44 @@ export default function AlwenPlayer({ lessonId, onExit }: { lessonId: string; on
     }
   }
 
+  // Narration default: ON for every lesson unless the lecturer switched it off in the Studio.
+  const voiceOn = (pkg?.manifest.voice ?? 'on') !== 'off';
+  const fetchingRef = useRef<Set<string>>(new Set());
+
+  // Auto-narration: when voice is on and the device is online, lazily fetch the CURRENT scene's
+  // narration (2-3 short clips) so it just plays — no manual download step. Clips are cached, so
+  // each is synthesized once; offline learners use the full "Download voice" pack. Fetching only
+  // the scene in view keeps data use low. Failures stay silent — captions still carry the scene.
+  useEffect(() => {
+    if (!pkg || !ctrl || !voiceOn || !navigator.onLine) return;
+    const n = ctrl.arc[index];
+    const sc = n?.sceneId ? pkg.scenes.find((s) => s.id === n.sceneId) : null;
+    if (!sc) return;
+    let cancelled = false;
+    (async () => {
+      for (const seg of sc.segments) {
+        const key = clipKeyOf(seg);
+        if (!seg.text || clipUrlsRef.current.has(key) || fetchingRef.current.has(key)) continue;
+        fetchingRef.current.add(key);
+        try {
+          let clip = await getClip(pkg.manifest.lessonId, key);
+          if (!clip) {
+            const blob = await fetchSegmentAudio(seg.text);
+            await saveClip(pkg.manifest.lessonId, key, blob, blob.type || 'audio/ogg');
+            clip = await getClip(pkg.manifest.lessonId, key);
+          }
+          if (clip && !cancelled) {
+            const u = URL.createObjectURL(clip.blob);
+            setClipUrls((old) => { if (old.has(key)) { URL.revokeObjectURL(u); return old; } const m = new Map(old); m.set(key, u); return m; });
+            setVoiceCount((v) => ({ total: v.total, have: Math.min(v.have + 1, v.total || v.have + 1) }));
+          }
+        } catch { /* silent — narration is an enhancement, not a requirement */ }
+        finally { fetchingRef.current.delete(key); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [index, pkg, ctrl, voiceOn]);
+
   // Load package, then restore any saved progress (offer to resume).
   useEffect(() => {
     let cancelled = false;
@@ -240,14 +278,19 @@ export default function AlwenPlayer({ lessonId, onExit }: { lessonId: string; on
       )}
 
       <div className="alwe-pack">
-        {voiceCount.total > 0 && voiceCount.have >= voiceCount.total ? (
-          <span className="alwe-pack-ready">🔊 Voice ready offline · 📦 lesson saved for offline</span>
+        {!voiceOn ? (
+          <span className="alwe-pack-muted">🔇 Narration is off for this lesson — captions are shown instead.</span>
+        ) : voiceCount.total > 0 && voiceCount.have >= voiceCount.total ? (
+          <span className="alwe-pack-ready">🔊 Narration on · voice saved for offline</span>
         ) : downloading ? (
-          <span className="alwe-pack-progress">Downloading voice… {dlProgress}%</span>
+          <span className="alwe-pack-progress">Saving voice for offline… {dlProgress}%</span>
         ) : (
-          <button className="alwe-pack-btn" onClick={downloadVoice} disabled={!navigator.onLine}>
-            ⬇ Download voice for offline {voiceCount.total ? `(${voiceCount.have}/${voiceCount.total})` : ''}
-          </button>
+          <span className="alwe-pack-row">
+            <span className="alwe-pack-ready">🔊 Narration on</span>
+            <button className="alwe-pack-btn" onClick={downloadVoice} disabled={!navigator.onLine}>
+              ⬇ Save voice for offline {voiceCount.total ? `(${voiceCount.have}/${voiceCount.total})` : ''}
+            </button>
+          </span>
         )}
         {dlError && <span className="alwe-pack-err">{dlError}</span>}
       </div>
@@ -279,7 +322,7 @@ export default function AlwenPlayer({ lessonId, onExit }: { lessonId: string; on
           onCheckResult={handleCheckResult}
           onReplayScene={replayScene}
           onHelp={() => analytics.current?.recordHelp()}
-          clipUrlFor={(key) => clipUrls.get(key)}
+          clipUrlFor={voiceOn ? (key) => clipUrls.get(key) : undefined}
           mode={mode}
           topic={pkg.manifest.meta.topic}
         />

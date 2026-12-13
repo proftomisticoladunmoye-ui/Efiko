@@ -348,6 +348,15 @@ button, .dash-card, .quick-card, .teach-card, .set-card, .nav-item, .dash-row {
 .alwe-pack-ready { color: var(--good); }
 .alwe-pack-progress { color: var(--brand-2); }
 .alwe-pack-err { color: var(--warn); }
+.alwe-pack-muted { color: var(--muted); }
+.alwe-pack-row { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* Lecturer narration toggle (ALWE Studio draft review) */
+.alwe-voice-toggle { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px;
+  margin: 14px 0; padding: 12px 14px; background: var(--field); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.alwe-voice-toggle input { width: 18px; height: 18px; accent-color: var(--brand); cursor: pointer; }
+.alwe-voice-toggle span { font-weight: 700; color: var(--ink); }
+.alwe-voice-toggle small { grid-column: 2; color: var(--muted); font-size: 12px; margin-top: 2px; }
 
 /* Interactivity (Batch 5): focus, pause points, knowledge checks */
 .alwe-obj.alwe-dimmed { opacity: .28; transition: opacity .2s ease; }

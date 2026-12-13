@@ -86,5 +86,6 @@ export async function generateLesson({ topic, course = '', university = '', leve
 
   if (!ok) throw new Error(`generated lesson invalid: ${errors.slice(0, 4).join('; ')}`);
   pkg.manifest.lessonId = lessonId; // enforce our id regardless
+  if (pkg.manifest.voice == null) pkg.manifest.voice = 'on'; // narration on by default; lecturer may switch off
   return pkg;
 }

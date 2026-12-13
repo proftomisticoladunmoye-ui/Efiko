@@ -123,6 +123,8 @@ export interface LessonManifest {
   totalBytesEstimate: number;
   defaultMode: LearningMode;
   offlineReady: boolean;
+  /** Narration default. 'on' (or absent) = voice plays automatically; 'off' = lecturer muted it for this lesson. */
+  voice?: 'on' | 'off';
 }
 
 export interface LessonPackage {
