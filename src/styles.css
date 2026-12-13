@@ -1804,3 +1804,12 @@ button.set-link:hover { border-color: var(--brand-2); }
 .ep-rev-opt { margin: 2px 0; font-size: 14px; color: var(--muted); }
 .ep-rev-opt.correct { color: var(--brand); font-weight: 600; }
 .ep-rev-opt.wrong { color: var(--bad, #b91c1c); text-decoration: line-through; }
+
+/* ============ Marketplace seller identity (differentiate similar courses) ============ */
+.opp-seller { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 2px 0 4px;
+  font-size: 12px; font-weight: 600; color: var(--ink); background: var(--field);
+  border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 8px; max-width: 100%; }
+.opp-seller-ic { font-size: 13px; line-height: 1; }
+.opp-seller-efiko { color: var(--brand); border-color: rgba(14,122,56,.4); background: rgba(14,122,56,.08); }
+.opp-seller-org { color: var(--amber-ink); border-color: rgba(161,98,7,.35); background: rgba(250,204,21,.1); }
+.opp-verified { color: var(--brand); font-weight: 800; margin-left: 2px; }

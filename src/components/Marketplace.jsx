@@ -232,17 +232,25 @@ export default function Marketplace({ signedIn, onSignIn, onGoSection, onOpenOri
       <div className="career-list">
         {listings.map((l) => {
           const owned = ownedIds.has(l.id);
-          const by = l.ownerId === 'efiko' ? '⭐ EFIKO Premium' : (l.ownerType === 'creator' ? `by ${l.creatorName || 'a creator'}` : (l.ownerType === 'org' ? 'Institution' : null));
+          // Seller identity — so learners can tell apart similar courses from different providers.
+          const isEfiko = l.ownerId === 'efiko';
+          const sellerName = isEfiko ? 'EFIKO' : (l.creatorName || (l.ownerType === 'org' ? 'Institution' : 'Creator'));
+          const sellerIcon = isEfiko ? '⭐' : (l.ownerType === 'org' ? '🏛️' : '👤');
+          const sellerKind = isEfiko ? 'efiko' : (l.ownerType === 'org' ? 'org' : 'creator');
           const deliverable = owned && purchases.find((p) => p.listingId === l.id)?.deliverableUrl;
           return (
             <article key={l.id} className="opp-card opp-card-cover">
-              <CourseCover title={l.title} badge={l.ownerId === 'efiko' ? '⭐ Premium' : null} />
+              {/* seed the cover with the seller too, so same-titled courses from different providers look distinct */}
+              <CourseCover title={`${l.title} ${sellerName}`} badge={isEfiko ? '⭐ Premium' : null} />
               <div className="opp-head">
                 <span className="market-price">{price(l.price, l.currency)}</span>
                 {owned && <span className="market-owned">✓ Owned</span>}
               </div>
               <h3 className="opp-title">{l.title}</h3>
-              {by && <p className="opp-org">{by}</p>}
+              <span className={`opp-seller opp-seller-${sellerKind}`}>
+                <span className="opp-seller-ic" aria-hidden="true">{sellerIcon}</span>
+                {sellerName}{isEfiko && <span className="opp-verified" title="Official EFIKO course">✓</span>}
+              </span>
               {l.description && <p className="opp-desc">{l.description}</p>}
               <div className="opp-actions">
                 {owned
