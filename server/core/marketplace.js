@@ -231,6 +231,23 @@ async function recordPurchase(user, listing, pay) {
 }
 
 // Creator earnings summary (per currency) + recent sales.
+// Net revenue per week (Monday-based, UTC) for the last `weeks` weeks, keyed by currency.
+// Returns { [currency]: [{ label, net }, …] } oldest→newest. Shared by creator + org dashboards.
+function weeklyTrend(rows, weeks = 8) {
+  const WEEK = 7 * DAY_MS;
+  const weekStart = (t) => { const d = new Date(t); const dow = (d.getUTCDay() + 6) % 7; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow); };
+  const nowWk = weekStart(Date.now());
+  const label = (ms) => { const d = new Date(ms); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
+  const out = {};
+  for (const e of rows) {
+    const idx = Math.round((nowWk - weekStart(e.createdAt)) / WEEK);
+    if (idx < 0 || idx >= weeks) continue;
+    const arr = (out[e.currency] ||= Array.from({ length: weeks }, (_, i) => ({ label: label(nowWk - (weeks - 1 - i) * WEEK), net: 0 })));
+    arr[weeks - 1 - idx].net = money2(arr[weeks - 1 - idx].net + e.net);
+  }
+  return out;
+}
+
 export async function getCreatorEarnings(userId) {
   const rows = (await kvAll(EARNINGS)).filter((e) => e.creatorId === userId);
   const holdDays = await getHoldDays();
@@ -267,7 +284,9 @@ export async function getCreatorEarnings(userId) {
   const new30 = buyers.filter((b) => now - b.first <= 30 * DAY_MS).length;
   const repeat = buyers.filter((b) => b.count > 1).length;
   const audience = { paying: buyers.length, active30, new30, repeat, repeatRate: buyers.length ? Math.round((repeat / buyers.length) * 100) : 0 };
-  return { feePct: await getFeePct(), holdDays, byCurrency, byListing, byInstructor, audience, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
+  // Revenue trend — net per ISO week for the last 8 weeks, per currency (for the dashboard chart).
+  const trend = weeklyTrend(rows, 8);
+  return { feePct: await getFeePct(), holdDays, byCurrency, byListing, byInstructor, audience, trend, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
 }
 
 // Instructor's OWN attributed earnings — read-only. Scoped strictly to listings credited to this

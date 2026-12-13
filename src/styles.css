@@ -1624,3 +1624,13 @@ button.set-link:hover { border-color: var(--brand-2); }
 .cs-inst-row { border-top: 1px solid var(--line); }
 .cs-inst-name { font-weight: 600; }
 .cs-inst-net { font-weight: 700; color: var(--brand); }
+
+/* ============ Revenue trend chart ============ */
+.cs-chart { margin: 4px 0; }
+.cs-chart-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.cs-chart-total { color: var(--brand); font-weight: 700; }
+.cs-chart-svg { width: 100%; height: auto; display: block; }
+.cs-chart-axis { stroke: var(--line); stroke-width: 1; }
+.cs-chart-bar { fill: var(--brand); }
+.cs-chart-val { fill: var(--ink); font-size: 10px; font-weight: 700; }
+.cs-chart-lbl { fill: var(--muted); font-size: 10px; }

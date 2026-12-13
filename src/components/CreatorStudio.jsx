@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { createCreatorListing, listMyCreatorListings, deleteCreatorListing, fetchCreatorEarnings, requestPayout, fetchPayoutDetails, savePayoutDetails, fetchBanks, fetchMyWithdrawals, fetchInstructorEarnings } from '../marketplace.js';
 import { me } from '../auth.js';
 import { CURRENCIES, formatMoney } from '../currencies.js';
+import MiniBarChart from './MiniBarChart.jsx';
 
 // Supported payout countries: currency + the payout method(s) that make sense locally, plus
 // mobile-money networks where relevant. Bank markets (NG/ZA) use the bank list from Flutterwave.
@@ -96,6 +97,10 @@ export default function CreatorStudio({ onBack }) {
 
   const cur = earnings ? Object.entries(earnings.byCurrency) : [];
   const anyAvailable = cur.some(([, v]) => (v.available || 0) > 0);
+  // Primary currency = the one with the most sales — used for the revenue trend chart.
+  const primaryCur = cur.length ? [...cur].sort((a, b) => b[1].sales - a[1].sales)[0][0] : null;
+  const trendData = (primaryCur && earnings?.trend?.[primaryCur]) || [];
+  const compact = (n) => n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '')}k` : String(Math.round(n));
   const activeCount = listings.length;
   const totalSales = earnings?.totalSales ?? 0;
   // Per-product performance: every product, with its sales + net (0 for ones that haven't sold).
@@ -125,6 +130,12 @@ export default function CreatorStudio({ onBack }) {
             <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.new30}</span><span className="cs-aud-l">new (30 days)</span></div>
             <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.repeatRate}%</span><span className="cs-aud-l">repeat buyers</span></div>
           </div>
+        </div>
+      )}
+
+      {trendData.some((d) => d.net > 0) && (
+        <div className="cs-earnings">
+          <MiniBarChart data={trendData} title={`Revenue — last 8 weeks (${primaryCur})`} format={compact} />
         </div>
       )}
 
