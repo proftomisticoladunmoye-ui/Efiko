@@ -31,6 +31,10 @@ export async function requestPayout() {
 export async function fetchMyWithdrawals() {
   try { const r = await fetch(`${GATEWAY}/market/creator/withdrawals`, { headers: userHeaders() }); if (!r.ok) return []; return (await r.json()).withdrawals || []; } catch { return []; }
 }
+// An instructor's own earnings attributed by institutions (read-only; the institution pays out).
+export async function fetchInstructorEarnings() {
+  try { const r = await fetch(`${GATEWAY}/instructor/earnings`, { headers: userHeaders() }); if (!r.ok) return null; return (await r.json()).earnings; } catch { return null; }
+}
 // Creator payout (bank) details.
 export async function fetchPayoutDetails() {
   try { const r = await fetch(`${GATEWAY}/market/creator/payout-details`, { headers: userHeaders() }); if (!r.ok) return { details: null, live: false }; return await r.json(); } catch { return { details: null, live: false }; }

@@ -2,7 +2,7 @@
 // on the marketplace and track earnings (net of the platform fee). Delivered via a link the
 // buyer receives after purchase.
 import { useEffect, useState } from 'react';
-import { createCreatorListing, listMyCreatorListings, deleteCreatorListing, fetchCreatorEarnings, requestPayout, fetchPayoutDetails, savePayoutDetails, fetchBanks, fetchMyWithdrawals } from '../marketplace.js';
+import { createCreatorListing, listMyCreatorListings, deleteCreatorListing, fetchCreatorEarnings, requestPayout, fetchPayoutDetails, savePayoutDetails, fetchBanks, fetchMyWithdrawals, fetchInstructorEarnings } from '../marketplace.js';
 import { me } from '../auth.js';
 import { CURRENCIES, formatMoney } from '../currencies.js';
 
@@ -24,6 +24,7 @@ export default function CreatorStudio({ onBack }) {
   const [earnings, setEarnings] = useState(null);
   const [f, setF] = useState({ title: '', description: '', price: '', currency: 'NGN', deliverableUrl: '', instructorName: '' });
   const [isOrg, setIsOrg] = useState(false);
+  const [taught, setTaught] = useState(null); // earnings attributed to me by institutions
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -42,6 +43,7 @@ export default function CreatorStudio({ onBack }) {
     setListings(await listMyCreatorListings());
     setEarnings(await fetchCreatorEarnings());
     setWithdrawals(await fetchMyWithdrawals());
+    setTaught(await fetchInstructorEarnings());
     const pd = await fetchPayoutDetails();
     setPayoutInfo(pd);
     loadBanksFor(pf.country, pf.method, pd.live); // deterministic: load banks once details/live are known
@@ -123,6 +125,29 @@ export default function CreatorStudio({ onBack }) {
             <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.new30}</span><span className="cs-aud-l">new (30 days)</span></div>
             <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.repeatRate}%</span><span className="cs-aud-l">repeat buyers</span></div>
           </div>
+        </div>
+      )}
+
+      {taught && Object.keys(taught.byCurrency || {}).length > 0 && (
+        <div className="cs-earnings cs-taught">
+          <h3>Teaching earnings</h3>
+          <p className="studio-sub">Attributed to you by institutions you teach for. The institution holds and pays out these funds.</p>
+          <div className="cs-earn-grid">
+            {Object.entries(taught.byCurrency).map(([c, v]) => (
+              <div key={c} className="cs-earn-card">
+                <span className="cs-earn-net">{formatMoney(v.net, c)}</span>
+                <span className="cs-earn-lbl">attributed · {v.sales} sale{v.sales !== 1 ? 's' : ''}</span>
+              </div>
+            ))}
+          </div>
+          {Object.keys(taught.byListing || {}).length > 0 && (
+            <div className="cs-inst-list" style={{ marginTop: '10px' }}>
+              <div className="cs-inst-head" aria-hidden="true"><span>Course</span><span>Sales</span><span>Attributed</span></div>
+              {Object.values(taught.byListing).sort((a, b) => b.net - a.net).map((l) => (
+                <div key={l.listingId} className="cs-inst-row"><span className="cs-inst-name">{l.title}</span><span>{l.sales}</span><span className="cs-inst-net">{formatMoney(l.net, l.currency)}</span></div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
