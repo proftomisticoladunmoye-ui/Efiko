@@ -100,13 +100,17 @@ export async function createListing(ownerOrgId, { title, description, courseId =
 // An individual creator (lecturer/expert/trainer) lists a product. Delivered via a link the
 // buyer receives after purchase. Creator listings never gate EFIKO courses (no courseId), so
 // no one can hijack access to content they don't own.
-export async function createCreatorListing(user, { title, description, price = 0, currency = 'NGN', deliverableUrl = '' }) {
+export async function createCreatorListing(user, { title, description, price = 0, currency = 'NGN', deliverableUrl = '', instructorId = null, instructorName = '' }) {
   if (!user?.userId) throw new Error('sign in required');
   const t = String(title || '').trim();
   if (!t) throw new Error('title is required');
+  const isOrg = user.accountType === 'organization';
   const rec = {
     id: `l_${randomBytes(7).toString('hex')}`,
-    ownerType: 'creator', ownerId: user.userId, creatorName: user.name || 'Creator',
+    // An organization's listing is owned (and paid out) by the institution; an optional instructor
+    // is recorded for revenue attribution only — it does not change who holds the money.
+    ownerType: isOrg ? 'org' : 'creator', ownerId: user.userId, creatorName: user.name || (isOrg ? 'Institution' : 'Creator'),
+    ...((isOrg && (instructorId || instructorName)) ? { instructorId: instructorId || null, instructorName: String(instructorName || '').trim().slice(0, 120) } : {}),
     title: t,
     description: String(description || '').trim().slice(0, 2000),
     courseId: null,
@@ -120,12 +124,13 @@ export async function createCreatorListing(user, { title, description, price = 0
 }
 
 export async function listCreatorListings(userId) {
-  return (await kvAll(LISTINGS)).filter((l) => l.ownerType === 'creator' && l.ownerId === userId).sort((a, b) => b.createdAt - a.createdAt);
+  // A seller sees the listings they own, whether they sell as an individual creator or an institution.
+  return (await kvAll(LISTINGS)).filter((l) => (l.ownerType === 'creator' || l.ownerType === 'org') && l.ownerId === userId).sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export async function deleteCreatorListing(userId, id) {
   const l = await kvGet(LISTINGS, id);
-  if (!l || l.ownerType !== 'creator' || l.ownerId !== userId) return false;
+  if (!l || (l.ownerType !== 'creator' && l.ownerType !== 'org') || l.ownerId !== userId) return false;
   await kvDel(LISTINGS, id);
   return true;
 }
@@ -199,22 +204,25 @@ async function recordPurchase(user, listing, pay) {
     userId: user.userId,
     amount: listing.price,
     currency: listing.currency,
-    ...(listing.ownerType === 'creator' ? { deliverableUrl: listing.deliverableUrl || '', creatorName: listing.creatorName } : {}),
+    ...((listing.ownerType === 'creator' || listing.ownerType === 'org') ? { deliverableUrl: listing.deliverableUrl || '', creatorName: listing.creatorName } : {}),
     status: pay.status || 'paid',
     ref: pay.ref,
     provider: pay.provider,
     createdAt: Date.now()
   };
   await kvPut(PURCHASES, rec.id, rec);
-  // Revenue split: a creator sale credits the creator (net of the platform fee).
-  if (listing.ownerType === 'creator' && listing.ownerId && (listing.price || 0) > 0) {
+  // Revenue split: a creator OR institution sale credits the owner (net of the platform fee).
+  // For an org listing, the money is held by the institution (creatorId = org); the optional
+  // instructorId/Name is carried for per-instructor attribution only.
+  if ((listing.ownerType === 'creator' || listing.ownerType === 'org') && listing.ownerId && (listing.price || 0) > 0) {
     const gross = listing.price;
     const feePct = await getFeePct();
     const fee = money2(gross * feePct / 100);
     const now = Date.now();
     const holdDays = await getHoldDays();
     await kvPut(EARNINGS, `earn_${rec.id}`, {
-      id: `earn_${rec.id}`, purchaseId: rec.id, creatorId: listing.ownerId, listingId: listing.id, listingTitle: listing.title,
+      id: `earn_${rec.id}`, purchaseId: rec.id, creatorId: listing.ownerId, ownerType: listing.ownerType, listingId: listing.id, listingTitle: listing.title,
+      ...((listing.instructorId || listing.instructorName) ? { instructorId: listing.instructorId || null, instructorName: listing.instructorName || '' } : {}),
       buyerId: user.userId, gross, feePct, fee, net: money2(gross - fee), currency: listing.currency,
       status: 'pending', createdAt: now, availableAt: now + holdDays * DAY_MS
     });
@@ -229,9 +237,15 @@ export async function getCreatorEarnings(userId) {
   const byCurrency = {};
   const byListing = {}; // per-product performance (all-time), for the creator dashboard
   const byBuyer = {};   // subscriber/audience taxonomy — one entry per distinct buyer
+  const byInstructor = {}; // org revenue attribution — net per instructor (institution accounts)
   for (const e of rows) {
     const b = (byBuyer[e.buyerId] ||= { count: 0, first: e.createdAt, last: e.createdAt });
     b.count++; if (e.createdAt < b.first) b.first = e.createdAt; if (e.createdAt > b.last) b.last = e.createdAt;
+    if (e.instructorId || e.instructorName) {
+      const k = e.instructorId || e.instructorName;
+      const I = (byInstructor[k] ||= { instructorId: e.instructorId || null, name: e.instructorName || 'Instructor', currency: e.currency, sales: 0, net: 0, gross: 0 });
+      I.sales++; I.net = money2(I.net + e.net); I.gross = money2(I.gross + e.gross);
+    }
     // pendingSettlement = still in the holding window; available = settled & withdrawable;
     // requested = withdrawal in flight; paid = withdrawn.
     const c = (byCurrency[e.currency] ||= { gross: 0, net: 0, pendingSettlement: 0, available: 0, requested: 0, paid: 0, pending: 0, sales: 0 });
@@ -253,7 +267,23 @@ export async function getCreatorEarnings(userId) {
   const new30 = buyers.filter((b) => now - b.first <= 30 * DAY_MS).length;
   const repeat = buyers.filter((b) => b.count > 1).length;
   const audience = { paying: buyers.length, active30, new30, repeat, repeatRate: buyers.length ? Math.round((repeat / buyers.length) * 100) : 0 };
-  return { feePct: await getFeePct(), holdDays, byCurrency, byListing, audience, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
+  return { feePct: await getFeePct(), holdDays, byCurrency, byListing, byInstructor, audience, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
+}
+
+// Instructor's OWN attributed earnings — read-only. Scoped strictly to listings credited to this
+// instructor, so an instructor never sees the institution's full financials or another instructor's
+// revenue (session security rule). No settlement/withdrawal here: the institution holds & pays out.
+export async function getInstructorEarnings(instructorId) {
+  if (!instructorId) return { byCurrency: {}, byListing: {}, totalSales: 0, sales: [] };
+  const rows = (await kvAll(EARNINGS)).filter((e) => e.instructorId === instructorId);
+  const byCurrency = {}; const byListing = {};
+  for (const e of rows) {
+    const c = (byCurrency[e.currency] ||= { gross: 0, net: 0, sales: 0 });
+    c.gross = money2(c.gross + e.gross); c.net = money2(c.net + e.net); c.sales++;
+    const L = (byListing[e.listingId] ||= { listingId: e.listingId, title: e.listingTitle, currency: e.currency, sales: 0, net: 0 });
+    L.sales++; L.net = money2(L.net + e.net);
+  }
+  return { byCurrency, byListing, totalSales: rows.length, sales: rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, 25) };
 }
 
 // Platform-wide finance overview (operator only). Aggregates the whole earnings ledger by

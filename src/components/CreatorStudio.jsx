@@ -3,6 +3,7 @@
 // buyer receives after purchase.
 import { useEffect, useState } from 'react';
 import { createCreatorListing, listMyCreatorListings, deleteCreatorListing, fetchCreatorEarnings, requestPayout, fetchPayoutDetails, savePayoutDetails, fetchBanks, fetchMyWithdrawals } from '../marketplace.js';
+import { me } from '../auth.js';
 import { CURRENCIES, formatMoney } from '../currencies.js';
 
 // Supported payout countries: currency + the payout method(s) that make sense locally, plus
@@ -21,7 +22,8 @@ const countryCfg = (code) => COUNTRIES.find((c) => c.code === code) || COUNTRIES
 export default function CreatorStudio({ onBack }) {
   const [listings, setListings] = useState([]);
   const [earnings, setEarnings] = useState(null);
-  const [f, setF] = useState({ title: '', description: '', price: '', currency: 'NGN', deliverableUrl: '' });
+  const [f, setF] = useState({ title: '', description: '', price: '', currency: 'NGN', deliverableUrl: '', instructorName: '' });
+  const [isOrg, setIsOrg] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -44,7 +46,7 @@ export default function CreatorStudio({ onBack }) {
     setPayoutInfo(pd);
     loadBanksFor(pf.country, pf.method, pd.live); // deterministic: load banks once details/live are known
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); me().then((u) => setIsOrg(u?.accountType === 'organization')); }, []);
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
   const setP = (k) => (e) => setPf((p) => {
     const next = (k === 'country')
@@ -75,8 +77,8 @@ export default function CreatorStudio({ onBack }) {
     if (!f.title.trim()) return;
     setBusy(true); setErr(null); setMsg(null);
     try {
-      await createCreatorListing({ title: f.title.trim(), description: f.description.trim(), price: Number(f.price) || 0, currency: f.currency, deliverableUrl: f.deliverableUrl.trim() });
-      setF({ title: '', description: '', price: '', currency: f.currency, deliverableUrl: '' });
+      await createCreatorListing({ title: f.title.trim(), description: f.description.trim(), price: Number(f.price) || 0, currency: f.currency, deliverableUrl: f.deliverableUrl.trim(), ...(isOrg && f.instructorName.trim() ? { instructorName: f.instructorName.trim() } : {}) });
+      setF({ title: '', description: '', price: '', currency: f.currency, deliverableUrl: '', instructorName: '' });
       setMsg('✓ Listed — it’s now on the marketplace.');
       await load();
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
@@ -120,6 +122,22 @@ export default function CreatorStudio({ onBack }) {
             <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.active30}</span><span className="cs-aud-l">active (30 days)</span></div>
             <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.new30}</span><span className="cs-aud-l">new (30 days)</span></div>
             <div className="cs-aud"><span className="cs-aud-n">{earnings.audience.repeatRate}%</span><span className="cs-aud-l">repeat buyers</span></div>
+          </div>
+        </div>
+      )}
+
+      {isOrg && earnings?.byInstructor && Object.keys(earnings.byInstructor).length > 0 && (
+        <div className="cs-earnings">
+          <h3>Revenue by instructor</h3>
+          <div className="cs-inst-list">
+            <div className="cs-inst-head" aria-hidden="true"><span>Instructor</span><span>Sales</span><span>Net earned</span></div>
+            {Object.values(earnings.byInstructor).sort((a, b) => b.net - a.net).map((i) => (
+              <div key={i.instructorId || i.name} className="cs-inst-row">
+                <span className="cs-inst-name">{i.name}</span>
+                <span>{i.sales}</span>
+                <span className="cs-inst-net">{formatMoney(i.net, i.currency)}</span>
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -223,6 +241,7 @@ export default function CreatorStudio({ onBack }) {
           <input className="ask-input" type="number" min="0" placeholder="Price (0 = free)" value={f.price} onChange={set('price')} disabled={busy} />
         </div>
         <input className="ask-input" placeholder="Delivery link (buyers get this after purchase — Drive, site, etc.)" value={f.deliverableUrl} onChange={set('deliverableUrl')} disabled={busy} />
+        {isOrg && <input className="ask-input" placeholder="Instructor name (optional — for revenue attribution)" value={f.instructorName} onChange={set('instructorName')} disabled={busy} />}
         <button className="studio-btn" type="submit" disabled={busy || !f.title.trim()}>{busy ? 'Listing…' : 'List product'}</button>
       </form>
       {msg && <p className="studio-msg">{msg}</p>}

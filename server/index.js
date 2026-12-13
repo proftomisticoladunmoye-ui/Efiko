@@ -31,7 +31,7 @@ import { createOpportunity, listOpportunities, listOpportunitiesByOrg, deleteOpp
 import { refreshAggregated, listAggregated, refreshIfStale, lastRun } from './core/careers/aggregator.js';
 import { oppSkills, suggestCoursesForOpportunity, userSkills, rankBySkills, resetCourseIndex } from './core/careers/skills.js';
 import { createGroup, getGroup, listGroups, isMember, joinGroup, leaveGroup, listMembers, myGroups, addPost, listPosts, deletePost } from './core/community.js';
-import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, requestPayout, listWithdrawals, listPendingWithdrawals, transitionWithdrawal, getPlatformFinance, platformFeePct, getFeePct, saveFeePct, getHoldDays, saveHoldDays, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
+import { createListing, listListings, listListingsByOrg, getListing, deleteListing, listPurchases, purchase, purchaseVerified, gatedListingMap, purchasedCourseIds, hasCourseAccess, createCreatorListing, listCreatorListings, deleteCreatorListing, getCreatorEarnings, getInstructorEarnings, requestPayout, listWithdrawals, listPendingWithdrawals, transitionWithdrawal, getPlatformFinance, platformFeePct, getFeePct, saveFeePct, getHoldDays, saveHoldDays, listPayoutRequests, markPayoutPaid, reconcilePayout, savePayoutDetails, getPayoutDetails, getPayoutDetailsRaw, hasPayoutDetails, startV4Checkout, confirmV4Checkout, reconcileCharge } from './core/marketplace.js';
 import { v4Configured, v4Env, v4EncryptionKey } from './core/paymentsV4.js';
 const v4CardReady = () => v4Configured() && !!v4EncryptionKey();
 import { paymentsProvider, paymentsLive, paymentsPublicKey, listBanks, resolveAccount, initiateTransfer, verifyWebhook } from './core/payments.js';
@@ -647,6 +647,12 @@ const server = createServer(async (req, res) => {
     const user = await authedUser(req);
     if (!user) return json(res, 200, { listings: [] });
     return json(res, 200, { listings: await listCreatorListings(user.userId) });
+  }
+  // Instructor's own attributed earnings (read-only; scoped to this instructor — no org totals).
+  if (req.method === 'GET' && url.pathname === '/instructor/earnings') {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthorized' });
+    return json(res, 200, { earnings: await getInstructorEarnings(user.userId) });
   }
   if (req.method === 'DELETE' && url.pathname.match(/^\/market\/creator\/listings\/[^/]+$/)) {
     const user = await authedUser(req);

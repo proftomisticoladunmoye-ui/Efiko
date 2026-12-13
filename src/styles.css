@@ -1616,3 +1616,11 @@ button.set-link:hover { border-color: var(--brand-2); }
 .op-cfg { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .op-cfg .ask-input { width: 120px; }
 @media (max-width: 720px) { .op-fin-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* ============ Org: revenue by instructor ============ */
+.cs-inst-list { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.cs-inst-head, .cs-inst-row { display: grid; grid-template-columns: 2fr 1fr 1.2fr; gap: 8px; align-items: center; padding: 10px 14px; font-size: 13px; }
+.cs-inst-head { background: var(--card); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.cs-inst-row { border-top: 1px solid var(--line); }
+.cs-inst-name { font-weight: 600; }
+.cs-inst-net { font-weight: 700; color: var(--brand); }

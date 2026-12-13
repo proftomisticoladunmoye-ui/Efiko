@@ -15,7 +15,7 @@ export function abilitiesFor(user = {}) {
   const accountType = user.accountType || 'learner';
   const caps = ['learn'];
   if (role === 'lecturer' || accountType === 'organization') caps.push('teach');
-  if (accountType === 'creator') caps.push('sell');
+  if (accountType === 'creator' || accountType === 'organization') caps.push('sell');
   if (accountType === 'organization') caps.push('manage_institution');
   return caps;
 }
