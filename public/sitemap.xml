@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Efiko sitemap. The app is a single-page app, so the homepage is the canonical indexable
+     entry point. Per-section public pages (course catalog, certificates, etc.) are added here
+     once they are served as real crawlable documents (SSR/prerender). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://efikolearn.online/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>

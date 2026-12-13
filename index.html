@@ -44,22 +44,50 @@
           "@type": "EducationalOrganization",
           "@id": "https://efikolearn.online/#organization",
           "name": "Efiko",
+          "alternateName": "EfikoLearn",
           "url": "https://efikolearn.online/",
           "logo": "https://efikolearn.online/logo.png",
+          "image": "https://efikolearn.online/logo.png",
           "slogan": "Learn Anywhere. Understand Everything.",
-          "description": "An AI learning operating system for African university students, built for low-data and offline learning."
+          "description": "An AI learning operating system for African university students, built for low-data and offline learning.",
+          "inLanguage": "en",
+          "areaServed": { "@type": "Place", "name": "Africa" },
+          "parentOrganization": { "@type": "Organization", "name": "Psychtrix Initiative Ltd" }
         },
         {
           "@type": "WebSite",
           "@id": "https://efikolearn.online/#website",
           "url": "https://efikolearn.online/",
           "name": "Efiko",
+          "inLanguage": "en",
           "publisher": { "@id": "https://efikolearn.online/#organization" },
           "potentialAction": {
             "@type": "SearchAction",
             "target": { "@type": "EntryPoint", "urlTemplate": "https://efikolearn.online/search?q={search_term_string}" },
             "query-input": "required name=search_term_string"
           }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://efikolearn.online/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Does Efiko work without internet?",
+              "acceptedText": "Yes.",
+              "acceptedAnswer": { "@type": "Answer", "text": "Yes. Efiko is offline-first: lessons, the AI whiteboard and quizzes are cached so you can keep learning on low or no internet, and your progress syncs when you reconnect." }
+            },
+            {
+              "@type": "Question",
+              "name": "What can I learn on Efiko?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Adaptive university courses, exam prep (WAEC, NECO, JAMB, TOEFL and more), an AI tutor, a study community, and a marketplace of premium courses with verifiable certificates." }
+            },
+            {
+              "@type": "Question",
+              "name": "Is Efiko free to use?",
+              "acceptedAnswer": { "@type": "Answer", "text": "You can create a free account and start learning in seconds. Some premium courses and certificates are paid, and creators can sell their own courses on the marketplace." }
+            }
+          ]
         }
       ]
     }

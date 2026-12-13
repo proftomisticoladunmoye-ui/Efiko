@@ -171,6 +171,19 @@ export default function App() {
     })();
   }, []);
 
+  // Per-section document title — better SEO signals for the SPA and clearer browser tabs/history.
+  useEffect(() => {
+    const T = {
+      home: 'Efiko — Learn Anywhere. Understand Everything.',
+      learn: 'AI Tutor · Efiko', thinkspace: 'ThinkSpace · Efiko', originals: 'Efiko Originals — Premium Courses',
+      courses: 'Courses · Efiko', whiteboard: 'Adaptive Whiteboard Lessons · Efiko', assessments: 'Assessments · Efiko',
+      examprep: 'Exam Prep (WAEC, JAMB, TOEFL…) · Efiko', planner: 'Study Planner · Efiko', career: 'Career · Efiko',
+      community: 'Community · Efiko', market: 'Marketplace — Premium Courses · Efiko', certificates: 'Certificates · Efiko',
+      library: 'Library · Efiko', pricing: 'Pricing · Efiko', credits: 'Efiko Credits'
+    };
+    document.title = T[section] || T.home;
+  }, [section]);
+
   // AI credit meter: load for signed-in users, and refresh after any AI action.
   useEffect(() => {
     if (user) fetchCredits().then(setCredits); else setCredits(null);
