@@ -16,6 +16,7 @@ import { renderAcademyItem, academyRoutes, academyIndexHtml } from '../seo/rende
 import { loadOriginals, renderOriginal, originalRoutes, originalsIndexHtml, originalPath } from '../seo/originals.mjs';
 import { courseOgSvg, svgToPng } from '../seo/ogimage.mjs';
 import { renderAbout, renderPrivacy, renderContact, aboutPath, privacyPath, contactPath } from '../seo/legal.mjs';
+import { EXAMS } from '../src/examCatalog.js';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const writePage = (route, html) => {
@@ -92,6 +93,34 @@ for (const c of originals) {
 const injected = { '/courses': originalsIndexHtml(originals) + courseListHtml, '/academy': academyIndexHtml() };
 for (const page of PAGES) writePage(page.slug, renderPage(page, injected[page.slug] || ''));
 
+// Exam Prep — one indexable landing page per exam (WAEC, JAMB, TOEFL…). These target
+// high-intent search ("WAEC practice questions", "JAMB prep") and link into the app.
+const examRoutes = [];
+for (const e of EXAMS) {
+  const subjects = e.subjects.join(', ');
+  const page = {
+    slug: `/exam-prep/${e.id}`,
+    product: `${e.name} Prep`,
+    title: `${e.name} Practice Questions & Exam Prep — Efiko`,
+    description: `Free ${e.name} practice questions and exam prep covering ${subjects}. AI-generated, exam-style multiple-choice questions with instant feedback — online or offline on Efiko.`,
+    h1: `${e.name} practice questions & prep`,
+    intro: `${e.blurb} Practise for ${e.name} on Efiko with realistic, exam-style multiple-choice questions and instant feedback. Choose a subject, answer, and learn from every question — on low data or offline.`,
+    sections: [
+      { h2: `Subjects covered`, p: `Practise ${e.name} across ${subjects}.` },
+      { h2: `Exam-style practice`, p: `Questions are generated in the ${e.name} style and marked instantly, with the correct answer shown so you understand what you missed.` },
+      { h2: `Study anywhere`, p: `Efiko is built for low bandwidth, and practice sets you open can be revised fully offline — ideal for exam season.` }
+    ],
+    faqs: [
+      { q: `Is ${e.name} practice on Efiko free?`, a: `Yes — signed-in learners get a daily allowance of free credits to generate ${e.name} practice questions, and anything you open can be revised offline.` },
+      { q: `Are the questions like the real ${e.name}?`, a: `Yes — questions are generated in the real ${e.name} style and subjects, as multiple-choice with worked feedback.` },
+      { q: `Which ${e.name} subjects can I practise?`, a: `${subjects}.` }
+    ],
+    schema: 'course', related: ['/exam-prep', '/courses', '/ai']
+  };
+  writePage(page.slug, renderPage(page));
+  examRoutes.push(page.slug);
+}
+
 // About + Privacy Policy (crawlable static pages, linked from the app footer).
 writePage(aboutPath, renderAbout());
 writePage(privacyPath, renderPrivacy());
@@ -117,7 +146,7 @@ if (idx.includes('<div id="root"></div>')) {
 }
 
 // Sitemap (products + course content + academy + Originals) + robots.
-writeFileSync(join(dist, 'sitemap.xml'), renderSitemap([...contentRoutes(courses), ...academyRoutes(), ...originalRoutes(originals), aboutPath, privacyPath, contactPath]), 'utf8');
+writeFileSync(join(dist, 'sitemap.xml'), renderSitemap([...contentRoutes(courses), ...academyRoutes(), ...originalRoutes(originals), ...examRoutes, aboutPath, privacyPath, contactPath]), 'utf8');
 writeFileSync(join(dist, 'robots.txt'), renderRobots(), 'utf8');
 
 console.log(`SEO prerender: ${PAGES.length} product pages, ${courses.length} course hubs, ${topicCount} topic pages, ${ACADEMY.length} academy pages, ${originals.length} Original course pages (${ogCount} OG images) + sitemap.xml + robots.txt → dist/`);

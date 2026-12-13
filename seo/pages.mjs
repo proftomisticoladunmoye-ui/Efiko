@@ -3,7 +3,7 @@
 // breadcrumb + schema, content and internal links. Keep copy factual and useful.
 
 // Nav / internal-link order (also the header nav).
-export const NAV = ['/ai', '/thinkspace', '/courses', '/whiteboard', '/assessments', '/certificates', '/marketplace', '/community', '/jobs', '/research', '/academy'];
+export const NAV = ['/ai', '/thinkspace', '/courses', '/exam-prep', '/whiteboard', '/assessments', '/certificates', '/marketplace', '/community', '/jobs', '/research', '/academy'];
 
 export const PAGES = [
   {
@@ -194,6 +194,25 @@ export const PAGES = [
       { q: 'How often is it updated?', a: 'New guides and explainers are added regularly, reviewed before they are published.' }
     ],
     schema: 'webpage', related: ['/ai', '/courses', '/research']
+  },
+  {
+    slug: '/exam-prep', product: 'Efiko Exam Prep', nav: 'Exam Prep',
+    title: 'Exam Prep — WAEC, NECO, JAMB, TOEFL & More Practice Questions',
+    description: 'Free exam prep and practice questions for WAEC, NECO, JAMB, Post-UTME, TOEFL, IELTS, SAT, GRE, GMAT and IGCSE. AI-generated, exam-style multiple-choice questions with instant feedback — online or offline on Efiko.',
+    h1: 'Efiko Exam Prep — practice for the exams that matter',
+    intro: 'Prepare for your next exam with realistic, exam-style practice questions. Pick an exam and a subject, and Efiko generates fresh multiple-choice questions with instant feedback — so you learn from every answer. Works on low data and keeps helping once downloaded.',
+    sections: [
+      { h2: 'Major exams, one place', p: 'Practice for WAEC (WASSCE), NECO, JAMB (UTME), Post-UTME, TOEFL, IELTS, SAT, GRE, GMAT and IGCSE — each with its real subjects.' },
+      { h2: 'Learn from every question', p: 'Every practice set is exam-style and marked instantly, so you see what you got right, what you missed, and why — turning practice into progress.' },
+      { h2: 'Built for low data', p: 'Questions are compact and the app works offline once opened, so a weak connection never stops your revision.' }
+    ],
+    faqs: [
+      { q: 'Is Efiko Exam Prep free?', a: 'Yes — signed-in learners get a daily allowance of free credits to generate practice questions, and anything you open can be revised offline.' },
+      { q: 'Which exams are covered?', a: 'WAEC, NECO, JAMB, Post-UTME, TOEFL, IELTS, SAT, GRE, GMAT and IGCSE — with more added over time.' },
+      { q: 'Are the questions like the real exam?', a: 'Yes — questions are generated in the real exam’s style and subjects, as multiple-choice with worked feedback so you understand the answer.' },
+      { q: 'Does it work offline?', a: 'Generating new questions needs a connection, but practice sets you open can be revised fully offline.' }
+    ],
+    schema: 'course', related: ['/ai', '/courses', '/certificates']
   }
 ];
 
