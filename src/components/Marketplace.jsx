@@ -1,6 +1,6 @@
 // EFIKO — Marketplace section (V2 R5). Browse and buy courses/packs listed by institutions.
 // Checkout runs through the payment adapter; by default that's a labelled demo checkout, so
-// the flow is fully usable before a live provider (Flutterwave) is wired.
+// the flow is fully usable before a live provider (bachs) is wired.
 import { useEffect, useState } from 'react';
 import { listListings, listPurchases, buyListing, verifyPurchase, startCharge, pollCharge, fetchCardKey, encryptCard, startBachsCheckout } from '../marketplace.js';
 import { formatMoney as price } from '../currencies.js';

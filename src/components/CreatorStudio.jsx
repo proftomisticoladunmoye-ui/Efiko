@@ -9,7 +9,7 @@ import MiniBarChart from './MiniBarChart.jsx';
 import CreatorGuide from './CreatorGuide.jsx';
 
 // Supported payout countries: currency + the payout method(s) that make sense locally, plus
-// mobile-money networks where relevant. Bank markets (NG/ZA) use the bank list from Flutterwave.
+// mobile-money networks where relevant. Bank markets (NG/ZA) use the bank list from the payment provider.
 const COUNTRIES = [
   { code: 'NG', name: 'Nigeria', currency: 'NGN', methods: ['bank'] },
   { code: 'GH', name: 'Ghana', currency: 'GHS', methods: ['mobile_money', 'bank'], networks: ['MTN', 'VODAFONE', 'AIRTELTIGO'] },

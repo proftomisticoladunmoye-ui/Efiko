@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import CapsuleView from './CapsuleView.jsx';
 import YouTubeEmbed, { youTubeId } from './YouTubeEmbed.jsx';
+import Guide from './Guide.jsx';
 
 function applyEdits(draft, title, summary, videoUrl) {
   let blocks = draft.blocks
@@ -53,6 +54,33 @@ export default function Studio({ onGenerate, onPublish, onOpenPublished, onBack,
       <button className="back" onClick={onBack}>← Home</button>
       <h2>Lecturer Studio</h2>
       <p className="studio-sub">Create a lesson with AI, review it, then publish it for your students.</p>
+
+      <Guide
+        storageKey="lecturerStudio"
+        icon="🎬"
+        title="How to create a great lesson"
+        subtitle="From a topic to a published lesson — in four steps"
+        steps={[
+          { icon: '📝', title: 'Describe the topic', body: 'Enter a focused topic (e.g. “Standard Deviation”). The tighter the topic, the sharper the lesson. Add a course/university code if it’s for a specific class.' },
+          { icon: '✨', title: 'Review the AI draft', body: 'Efiko writes a full lesson — explanation, whiteboard, quiz and summary. Read it through and edit the title and summary so they’re clear and accurate.' },
+          { icon: '🎥', title: 'Add a video (optional)', body: 'Paste a YouTube link to play a video alongside the whiteboard — perfect for demos or a lecturer intro. Preview it before you publish.' },
+          { icon: '🚀', title: 'Publish to students', body: 'Publish to the catalogue and your students can find and learn it immediately — online or saved for offline.' }
+        ]}
+        chipsTitle="Every lesson can include"
+        chips={[
+          { icon: '📄', label: 'Explanation' },
+          { icon: '🖼️', label: 'Whiteboard' },
+          { icon: '📺', label: 'Video' },
+          { icon: '✅', label: 'Quiz' },
+          { icon: '🃏', label: 'Flashcards' }
+        ]}
+        tips={[
+          { good: true, text: 'Keep each lesson to one clear concept — students learn better in small pieces.' },
+          { good: true, text: 'Always review the draft: check facts, examples and the quiz answers before publishing.' },
+          { good: true, text: 'Add a whiteboard or video for anything hard to grasp from text alone.' },
+          { good: false, text: 'Don’t publish a broad, unfocused topic — split it into several lessons instead.' }
+        ]}
+      />
 
       <form className="studio-form" onSubmit={generate}>
         <input className="ask-input" placeholder="Topic, e.g. Standard Deviation" value={topic} onChange={(e) => setTopic(e.target.value)} disabled={busy} />

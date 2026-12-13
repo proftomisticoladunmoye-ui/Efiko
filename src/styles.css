@@ -1878,3 +1878,9 @@ button.set-link:hover { border-color: var(--brand-2); }
 /* Settings — email preference toggle */
 .set-toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 600; margin-top: 6px; }
 .set-toggle input { width: 18px; height: 18px; accent-color: var(--brand); cursor: pointer; }
+
+/* Guide — "what you can add" chips row */
+.cg-chips-wrap { margin: 16px 0 4px; }
+.cg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cg-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--field); border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 600; color: var(--ink); }

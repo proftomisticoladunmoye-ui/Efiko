@@ -1,5 +1,5 @@
 // EFIKO — supported currencies (V2 R5, Marketplace). Per-listing currency so institutions in
-// different countries price in their own money. Codes are ISO 4217; all are Flutterwave-payable.
+// different countries price in their own money. Codes are ISO 4217; all are payable via the provider.
 export const CURRENCIES = [
   { code: 'NGN', symbol: '₦', name: 'Nigerian Naira' },
   { code: 'USD', symbol: '$', name: 'US Dollar' },
