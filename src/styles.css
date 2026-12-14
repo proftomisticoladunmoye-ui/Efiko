@@ -1957,3 +1957,9 @@ button.set-link:hover { border-color: var(--brand-2); }
 .ep-bank-q { font-size: 14px; color: var(--ink); }
 .ep-bank-a { font-size: 12px; color: var(--brand-2); font-weight: 600; white-space: nowrap; }
 .ep-bank-del { background: transparent; border: 0; color: var(--bad); cursor: pointer; font-size: 14px; padding: 2px 6px; }
+
+/* Exam Prep — locked creator pack (buy prompt) */
+.ep-locked { max-width: 520px; margin: 0 auto; text-align: center; display: grid; gap: 10px; justify-items: center; }
+.ep-locked-cover { width: 100%; max-width: 420px; aspect-ratio: 16/9; border-radius: 14px; }
+.ep-locked-meta { color: var(--muted); font-size: 13px; }
+.ep-locked-price { font-size: 24px; font-weight: 800; color: var(--brand-2); margin: 4px 0; }

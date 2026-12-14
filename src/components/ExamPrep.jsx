@@ -1,12 +1,15 @@
 // EFIKO — Exam Prep. Browse real standardized exams (WAEC, JAMB, TOEFL, …), pick a subject, and
 // practise with AI-generated, exam-style multiple-choice questions. Shareable per exam.
-import { useState } from 'react';
-import { EXAMS, generatePractice } from '../examPrep.js';
+import { useEffect, useState } from 'react';
+import { EXAMS, generatePractice, fetchPublishedPreps, fetchPrep } from '../examPrep.js';
 import CourseCover from './CourseCover.jsx';
 import ShareButton from './ShareButton.jsx';
 
-export default function ExamPrep() {
-  const [exam, setExam] = useState(null);       // selected exam object
+const SYMBOL = { NGN: '₦', USD: '$', GHS: '₵', KES: 'KSh', ZAR: 'R', UGX: 'USh', TZS: 'TSh', RWF: 'FRw', XOF: 'CFA', EGP: 'E£', EUR: '€', GBP: '£' };
+const money = (n, c) => `${SYMBOL[c] || ''}${Number(n || 0).toLocaleString()}`;
+
+export default function ExamPrep({ onOpenMarket } = {}) {
+  const [exam, setExam] = useState(null);       // selected exam object (catalog or creator pack)
   const [subject, setSubject] = useState('');
   const [questions, setQuestions] = useState(null);
   const [idx, setIdx] = useState(0);
@@ -15,9 +18,26 @@ export default function ExamPrep() {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
+  const [preps, setPreps] = useState([]);       // published creator/org packs
+  const [locked, setLocked] = useState(null);   // a gated pack the learner hasn't bought
+
+  useEffect(() => { fetchPublishedPreps().then(setPreps); }, []);
 
   function reset() { setQuestions(null); setIdx(0); setPicked(null); setAnswers([]); setDone(false); setErr(null); }
   function chooseExam(e) { setExam(e); setSubject(''); reset(); }
+
+  // Open a creator pack: load it, and either run it or show a buy prompt if it's gated.
+  async function openPrep(p) {
+    setBusy(true); setErr(null);
+    try {
+      const full = await fetchPrep(p.id);
+      if (full.gated && !full.owned) { setLocked(full); return; }
+      setLocked(null);
+      setExam({ name: full.title, emoji: '📝', subjects: [], _prep: true, _id: full.id, _by: full.ownerName });
+      setSubject(full.subject || full.exam || 'Practice');
+      setQuestions(full.questions || []); setIdx(0); setPicked(null); setAnswers([]); setDone(false);
+    } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
+  }
 
   async function start(subj) {
     setSubject(subj); setBusy(true); setErr(null);
@@ -39,6 +59,23 @@ export default function ExamPrep() {
   const score = answers.reduce((s, a, i) => s + (a === questions?.[i]?.answer ? 1 : 0), 0);
   const answered = answers[idx] !== undefined;
 
+  // --- Locked (gated) creator pack: show a buy prompt ---
+  if (locked) {
+    return (
+      <section className="market examprep">
+        <button className="back" onClick={() => setLocked(null)}>← Exam Prep</button>
+        <div className="ep-locked">
+          <CourseCover title={locked.title} badge={locked.exam || 'Exam Prep'} className="ep-cover ep-locked-cover" />
+          <h2>🔒 {locked.title}</h2>
+          <p className="lib-sub">{locked.description || `${locked.exam || 'Exam'} prep by ${locked.ownerName}.`}</p>
+          <p className="ep-locked-meta">{locked.questionCount} questions · by {locked.ownerName}</p>
+          <p className="ep-locked-price">{money(locked.price, locked.currency)}</p>
+          <button className="studio-btn" onClick={() => (onOpenMarket ? onOpenMarket() : (window.location.href = `${window.location.pathname}?market`))}>Unlock in the marketplace →</button>
+        </div>
+      </section>
+    );
+  }
+
   // --- Exam catalog ---
   if (!exam) {
     const regions = [...new Set(EXAMS.map((e) => e.region))];
@@ -46,6 +83,23 @@ export default function ExamPrep() {
       <section className="market examprep">
         <h2>🎓 Exam Prep</h2>
         <p className="lib-sub">Practise for real exams with AI-generated, exam-style questions. Pick an exam to begin.</p>
+        {preps.length > 0 && (
+          <div className="ep-region">
+            <h3>From Efiko creators</h3>
+            <div className="ep-grid">
+              {preps.map((p) => (
+                <div key={p.id} className="ep-card" role="button" tabIndex={0}
+                  onClick={() => openPrep(p)}
+                  onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openPrep(p); } }}>
+                  <CourseCover title={p.title} badge={p.exam || 'Exam Prep'} className="ep-cover" />
+                  <span className="ep-name">{p.title}</span>
+                  <span className="ep-blurb">{p.description || `${p.exam || 'Exam'} practice by ${p.ownerName}.`}</span>
+                  <span className="ep-meta">{p.questionCount} questions · {p.price > 0 ? money(p.price, p.currency) : 'Free'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {regions.map((r) => (
           <div key={r} className="ep-region">
             <h3>{r}</h3>
@@ -95,12 +149,12 @@ export default function ExamPrep() {
     const pct = Math.round((score / questions.length) * 100);
     return (
       <section className="market examprep">
-        <button className="back" onClick={() => { reset(); }}>← {exam.name} subjects</button>
+        <button className="back" onClick={() => { if (exam._prep) setExam(null); reset(); }}>← {exam._prep ? 'Exam Prep' : `${exam.name} subjects`}</button>
         <div className="ep-result">
           <span className="ep-result-pct">{pct}%</span>
           <span className="ep-result-sub">{score} of {questions.length} correct · {exam.name} · {subject}</span>
           <div className="ep-result-actions">
-            <button className="studio-btn" onClick={() => start(subject)}>Try new questions</button>
+            <button className="studio-btn" onClick={() => exam._prep ? (setIdx(0), setPicked(null), setAnswers([]), setDone(false)) : start(subject)}>{exam._prep ? 'Retake' : 'Try new questions'}</button>
             <ShareButton url={typeof window !== 'undefined' ? window.location.origin : 'https://efikolearn.online'} title={`${exam.name} prep`} label="Share result" message={`I scored ${pct}% on a ${exam.name} (${subject}) practice test on EFIKO! Prep for your exams too:`} />
           </div>
         </div>
@@ -124,7 +178,7 @@ export default function ExamPrep() {
   const q = questions[idx];
   return (
     <section className="market examprep">
-      <button className="back" onClick={() => { reset(); }}>← {exam.name} subjects</button>
+      <button className="back" onClick={() => { if (exam._prep) setExam(null); reset(); }}>← {exam._prep ? 'Exam Prep' : `${exam.name} subjects`}</button>
       <div className="ep-quiz-top"><span>{exam.name} · {subject}</span><span>Question {idx + 1} of {questions.length}</span></div>
       <div className="ep-bar"><span style={{ width: `${((idx) / questions.length) * 100}%` }} /></div>
       <h3 className="ep-q">{q.q}</h3>

@@ -18,3 +18,21 @@ export async function generatePractice(examName, subject) {
   if (!r.ok) throw new Error(d.error || d.detail || `generation failed (${r.status})`);
   return d; // { questions: [{ q/question, options, answer, explanation }], topic }
 }
+
+// Published creator/org exam-prep packs (learner catalogue). Returns [] offline/for visitors.
+export async function fetchPublishedPreps() {
+  try {
+    const r = await fetch(`${GATEWAY}/exam-preps/published`);
+    if (!r.ok) return [];
+    return (await r.json()).preps || [];
+  } catch { return []; }
+}
+
+// One published pack. If priced and not owned, the server returns it WITHOUT questions
+// (gated: true, owned: false) so the UI can show a buy prompt instead of the test.
+export async function fetchPrep(id) {
+  const r = await fetch(`${GATEWAY}/exam-preps/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `could not load (${r.status})`);
+  return d.prep;
+}

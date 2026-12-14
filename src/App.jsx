@@ -597,7 +597,7 @@ export default function App() {
       case 'originals':
         return <Originals onAsk={handleAsk} signedIn={!!user} onSignIn={() => setAuthOpen(true)} openId={openOriginalId} onOpened={() => setOpenOriginalId(null)} />;
       case 'examprep':
-        return <ExamPrep />;
+        return <ExamPrep onOpenMarket={() => goSection('market')} />;
       case 'courses':
         return (<>
           <Programmes onEnrolProgramme={enrolProgrammeAction} />
