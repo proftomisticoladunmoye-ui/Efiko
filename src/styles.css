@@ -1939,3 +1939,21 @@ button.set-link:hover { border-color: var(--brand-2); }
 .cb-checklist li.warn { color: var(--amber-ink, #b45309); }
 .cb-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .cb-delete { background: transparent; border: 1px solid var(--line); color: var(--bad); border-radius: 10px; padding: 10px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+/* ===== Exam Prep Builder (Phase 2) ===== */
+.ep-methods { display: grid; gap: 14px; }
+.ep-method { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); }
+.ep-method h4 { margin: 0 0 10px; font-size: 14px; color: var(--ink); }
+.ep-upload-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ep-dl { text-decoration: none; }
+.ep-opts { display: grid; gap: 8px; margin: 10px 0; }
+.ep-opt { display: flex; align-items: center; gap: 8px; }
+.ep-opt input[type="radio"] { width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
+.ep-opt.is-correct .ask-input { border-color: var(--brand); }
+.ep-opt .ask-input { flex: 1; }
+.ep-bank { margin-top: 16px; }
+.ep-bank-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; counter-reset: q; }
+.ep-bank-list li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 10px 12px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; }
+.ep-bank-q { font-size: 14px; color: var(--ink); }
+.ep-bank-a { font-size: 12px; color: var(--brand-2); font-weight: 600; white-space: nowrap; }
+.ep-bank-del { background: transparent; border: 0; color: var(--bad); cursor: pointer; font-size: 14px; padding: 2px 6px; }

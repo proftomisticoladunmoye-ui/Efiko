@@ -12,6 +12,7 @@ import AskEfiko from './components/AskEfiko.jsx';
 import SnapLearn from './components/SnapLearn.jsx';
 import Studio from './components/Studio.jsx';
 import CourseBuilder from './components/CourseBuilder.jsx';
+import ExamPrepBuilder from './components/ExamPrepBuilder.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
 import ExamReadiness from './components/ExamReadiness.jsx';
 import HomeDashboard from './components/HomeDashboard.jsx';
@@ -641,6 +642,7 @@ export default function App() {
           <div className="teach-grid">
             {/* Authoring & selling — everyone who can teach */}
             <button className="teach-card" onClick={() => setView('coursebuilder')}>🏗️ Course Builder<span>Multi-lesson courses, final test & price</span></button>
+            <button className="teach-card" onClick={() => setView('examprepbuilder')}>📝 Exam Prep Builder<span>AI, manual or Excel — priced packs</span></button>
             <button className="teach-card" onClick={openStudio}>📝 Lecturer Studio<span>Generate & publish lessons</span></button>
             <button className="teach-card" onClick={() => { window.location.href = `${window.location.pathname}?alwe-studio`; }}>🎨 Whiteboard Studio<span>Author adaptive lessons</span></button>
             <button className="teach-card" onClick={openCreatorDashboard}>💼 Creator dashboard<span>Sell resources & track earnings</span></button>
@@ -738,6 +740,8 @@ export default function App() {
             <Studio onGenerate={studioGenerate} onPublish={studioPublish} onOpenPublished={openPublished} onBack={() => goSection('teach')} published={published} busy={studioBusy} publishing={studioPublishing} />
           ) : view === 'coursebuilder' ? (
             <CourseBuilder onBack={() => goSection('teach')} />
+          ) : view === 'examprepbuilder' ? (
+            <ExamPrepBuilder onBack={() => goSection('teach')} />
           ) : view === 'admin' ? (
             <AdminPanel onBack={() => goSection('teach')} />
           ) : (
