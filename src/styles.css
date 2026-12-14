@@ -1902,3 +1902,40 @@ button.set-link:hover { border-color: var(--brand-2); }
 .cg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .cg-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--field); border: 1px solid var(--line);
   border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 600; color: var(--ink); }
+
+/* ===== Course Builder (Phase 1) ===== */
+.course-builder .cb-new { margin: 6px 0 18px; }
+.cb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.cb-card { text-align: left; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; cursor: pointer; transition: border-color .15s, transform .15s; }
+.cb-card:hover { border-color: var(--brand-2); transform: translateY(-2px); }
+.cb-card-cover { width: 100%; aspect-ratio: 16 / 9; display: block; }
+.cb-card-body { padding: 12px 14px; display: grid; gap: 6px; }
+.cb-card-body strong { color: var(--ink); font-size: 15px; }
+.cb-card-meta { color: var(--muted); font-size: 12px; }
+.cb-card-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.cb-price { font-weight: 800; color: var(--brand-2); }
+.cb-badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.cb-badge.is-live { background: rgba(34,197,94,.16); color: var(--brand-2); }
+.cb-badge.is-draft { background: var(--field); color: var(--muted); border: 1px solid var(--line); }
+
+.cb-section { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.cb-h { margin: 0 0 12px; font-size: 16px; color: var(--ink); }
+.cb-count { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--brand-2); background: rgba(34,197,94,.14); border-radius: 999px; padding: 2px 9px; }
+.cb-textarea { resize: vertical; margin: 10px 0; font-family: inherit; }
+.cb-price-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 12px 0; }
+.cb-price-row label, .cb-ft-row label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.cb-price-row input, .cb-price-row select { max-width: 130px; }
+.cb-ft-row input, .cb-ft-row select { max-width: 120px; }
+.cb-price-hint { color: var(--muted); font-size: 12px; align-self: center; }
+.cb-add-row { margin-top: 10px; }
+.cb-lessons { margin: 0 0 8px; padding-left: 0; list-style: none; display: grid; gap: 8px; }
+.cb-lessons li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; color: var(--ink); }
+.cb-ft-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.cb-ft-ok, .cb-hint { font-size: 13px; margin-top: 10px; }
+.cb-ft-ok { color: var(--brand-2); font-weight: 600; }
+.cb-hint { color: var(--muted); }
+.cb-publish .cb-checklist { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+.cb-checklist li.ok { color: var(--brand-2); font-weight: 600; }
+.cb-checklist li.warn { color: var(--amber-ink, #b45309); }
+.cb-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cb-delete { background: transparent; border: 1px solid var(--line); color: var(--bad); border-radius: 10px; padding: 10px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
