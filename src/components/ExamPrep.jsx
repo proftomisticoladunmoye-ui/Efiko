@@ -8,7 +8,7 @@ import ShareButton from './ShareButton.jsx';
 const SYMBOL = { NGN: '₦', USD: '$', GHS: '₵', KES: 'KSh', ZAR: 'R', UGX: 'USh', TZS: 'TSh', RWF: 'FRw', XOF: 'CFA', EGP: 'E£', EUR: '€', GBP: '£' };
 const money = (n, c) => `${SYMBOL[c] || ''}${Number(n || 0).toLocaleString()}`;
 
-export default function ExamPrep({ onOpenMarket } = {}) {
+export default function ExamPrep({ onOpenMarket, onOpenStorefront, initialPrepId, onPrepOpened } = {}) {
   const [exam, setExam] = useState(null);       // selected exam object (catalog or creator pack)
   const [subject, setSubject] = useState('');
   const [questions, setQuestions] = useState(null);
@@ -22,6 +22,14 @@ export default function ExamPrep({ onOpenMarket } = {}) {
   const [locked, setLocked] = useState(null);   // a gated pack the learner hasn't bought
 
   useEffect(() => { fetchPublishedPreps().then(setPreps); }, []);
+
+  // Auto-open a specific pack when arriving from a storefront ("more by this creator").
+  useEffect(() => {
+    if (!initialPrepId) return;
+    openPrep({ id: initialPrepId });
+    onPrepOpened && onPrepOpened();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPrepId]);
 
   function reset() { setQuestions(null); setIdx(0); setPicked(null); setAnswers([]); setDone(false); setErr(null); }
   function chooseExam(e) { setExam(e); setSubject(''); reset(); }
@@ -71,6 +79,9 @@ export default function ExamPrep({ onOpenMarket } = {}) {
           <p className="ep-locked-meta">{locked.questionCount} questions · by {locked.ownerName}</p>
           <p className="ep-locked-price">{money(locked.price, locked.currency)}</p>
           <button className="studio-btn" onClick={() => (onOpenMarket ? onOpenMarket() : (window.location.href = `${window.location.pathname}?market`))}>Unlock in the marketplace →</button>
+          {locked.ownerId && onOpenStorefront && (
+            <button className="ep-by ep-by-lg" onClick={() => onOpenStorefront(locked.ownerId)}>More from {locked.ownerName} →</button>
+          )}
         </div>
       </section>
     );
@@ -93,8 +104,11 @@ export default function ExamPrep({ onOpenMarket } = {}) {
                   onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openPrep(p); } }}>
                   <CourseCover title={p.title} badge={p.exam || 'Exam Prep'} className="ep-cover" />
                   <span className="ep-name">{p.title}</span>
-                  <span className="ep-blurb">{p.description || `${p.exam || 'Exam'} practice by ${p.ownerName}.`}</span>
+                  <span className="ep-blurb">{p.description || `${p.exam || 'Exam'} practice.`}</span>
                   <span className="ep-meta">{p.questionCount} questions · {p.price > 0 ? money(p.price, p.currency) : 'Free'}</span>
+                  {p.ownerId && onOpenStorefront && (
+                    <button className="ep-by" onClick={(ev) => { ev.stopPropagation(); onOpenStorefront(p.ownerId); }}>by {p.ownerName} →</button>
+                  )}
                 </div>
               ))}
             </div>

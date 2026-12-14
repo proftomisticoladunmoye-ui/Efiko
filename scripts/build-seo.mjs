@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGES } from '../seo/pages.mjs';
 import { renderPage, renderSitemap, renderRobots, renderHomeContent } from '../seo/render.mjs';
-import { loadCourses, fetchPublishedCourses, mergeCourses, fetchPublishedPreps } from '../seo/catalog.mjs';
+import { loadCourses, fetchPublishedCourses, mergeCourses, fetchPublishedPreps, fetchStorefronts } from '../seo/catalog.mjs';
 import { renderCourseHub, renderTopicPage, contentRoutes } from '../seo/renderContent.mjs';
 import { ACADEMY } from '../seo/guides.mjs';
 import { renderAcademyItem, academyRoutes, academyIndexHtml } from '../seo/renderAcademy.mjs';
@@ -155,6 +155,41 @@ if (!process.env.SEO_SKIP_PUBLISHED) {
   if (prepRoutes.length) console.log(`SEO: ${prepRoutes.length} creator exam-prep page(s) from ${gatewayUrl}`);
 }
 
+// Creator / organisation storefronts — one indexable page per creator (their own mini-site,
+// listing all their courses + exam preps and linking into the app at ?creator=<id>).
+const storefrontRoutes = [];
+if (!process.env.SEO_SKIP_PUBLISHED) {
+  const stores = await fetchStorefronts(gatewayUrl, Number(process.env.SEO_FETCH_TIMEOUT_MS) || 30000);
+  for (const s of stores) {
+    const items = [...(s.courseItems || []), ...(s.prepItems || [])];
+    if (!items.length) continue;
+    const kindWord = s.type === 'org' ? 'institution' : 'creator';
+    const titles = items.map((i) => i.title).slice(0, 8).join(', ');
+    const appLink = `/?creator=${encodeURIComponent(s.ownerId)}`;
+    const page = {
+      slug: `/creator/${s.handle}`,
+      product: s.name,
+      title: `${s.name} — courses & exam prep on Efiko`,
+      description: `${s.name} publishes ${s.courses} course${s.courses === 1 ? '' : 's'} and ${s.preps} exam-prep pack${s.preps === 1 ? '' : 's'} on Efiko: ${titles}. Learn online or offline.`.slice(0, 180),
+      h1: s.name,
+      intro: `${s.name} is a ${kindWord} on Efiko with ${s.courses} course${s.courses === 1 ? '' : 's'} and ${s.preps} exam-prep pack${s.preps === 1 ? '' : 's'}. Explore everything they've published, and learn online or offline.`,
+      sections: [
+        ...(s.courseItems?.length ? [{ h2: 'Courses', p: s.courseItems.map((c) => c.title).join(' · ') }] : []),
+        ...(s.prepItems?.length ? [{ h2: 'Exam prep', p: s.prepItems.map((p) => `${p.title}${p.exam ? ` (${p.exam})` : ''}`).join(' · ') }] : []),
+        { h2: `Learn with ${s.name}`, p: `Open ${s.name}'s page on Efiko to start any of their courses or exam-prep packs — on low data or fully offline.` }
+      ],
+      faqs: [
+        { q: `What does ${s.name} offer on Efiko?`, a: `${s.courses} course${s.courses === 1 ? '' : 's'} and ${s.preps} exam-prep pack${s.preps === 1 ? '' : 's'}.` }
+      ],
+      schema: 'course', related: ['/courses', '/exam-prep', '/ai'],
+      heroHref: appLink, heroLabel: `Open ${s.name} on Efiko`
+    };
+    writePage(page.slug, renderPage(page));
+    storefrontRoutes.push(page.slug);
+  }
+  if (storefrontRoutes.length) console.log(`SEO: ${storefrontRoutes.length} creator storefront page(s) from ${gatewayUrl}`);
+}
+
 // About + Privacy Policy (crawlable static pages, linked from the app footer).
 writePage(aboutPath, renderAbout());
 writePage(privacyPath, renderPrivacy());
@@ -180,7 +215,7 @@ if (idx.includes('<div id="root"></div>')) {
 }
 
 // Sitemap (products + course content + academy + Originals) + robots.
-writeFileSync(join(dist, 'sitemap.xml'), renderSitemap([...contentRoutes(courses), ...academyRoutes(), ...originalRoutes(originals), ...examRoutes, ...prepRoutes, aboutPath, privacyPath, contactPath]), 'utf8');
+writeFileSync(join(dist, 'sitemap.xml'), renderSitemap([...contentRoutes(courses), ...academyRoutes(), ...originalRoutes(originals), ...examRoutes, ...prepRoutes, ...storefrontRoutes, aboutPath, privacyPath, contactPath]), 'utf8');
 writeFileSync(join(dist, 'robots.txt'), renderRobots(), 'utf8');
 
 console.log(`SEO prerender: ${PAGES.length} product pages, ${courses.length} course hubs, ${topicCount} topic pages, ${ACADEMY.length} academy pages, ${originals.length} Original course pages (${ogCount} OG images) + sitemap.xml + robots.txt → dist/`);

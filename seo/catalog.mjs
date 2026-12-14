@@ -98,6 +98,22 @@ export async function fetchPublishedPreps(baseUrl, timeoutMs = 10000) {
   } catch { return []; }
 }
 
+// Fetch creator/org storefronts (list + each one's published items) for per-creator SEO pages.
+// Returns [] on any failure so the build never breaks.
+export async function fetchStorefronts(baseUrl, timeoutMs = 10000) {
+  try {
+    const list = await fetchJson(`${baseUrl}/storefronts`, timeoutMs);
+    const owners = list.storefronts || [];
+    const out = [];
+    for (const o of owners) {
+      const detail = await fetchJson(`${baseUrl}/storefront/${encodeURIComponent(o.ownerId)}`, timeoutMs).catch(() => null);
+      const sf = detail?.storefront;
+      out.push({ ...o, courseItems: sf?.courses || [], prepItems: sf?.preps || [] });
+    }
+    return out;
+  } catch { return []; }
+}
+
 // Merge extra courses into base by course slug + topic slug (base wins on conflict).
 export function mergeCourses(base, extra) {
   const map = new Map(base.map((c) => [c.slug, { ...c, topics: [...c.topics] }]));

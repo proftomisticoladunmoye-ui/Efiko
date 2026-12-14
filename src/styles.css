@@ -1983,3 +1983,20 @@ button.set-link:hover { border-color: var(--brand-2); }
 .cert-logo-brand { max-height: 54px; max-width: 200px; width: auto; object-fit: contain; }
 .cert-cobrand-on { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #6b7280; letter-spacing: .4px; }
 .cert-logo-efiko { height: 20px; width: auto; vertical-align: middle; }
+
+/* ===== Creator/org storefront (Phase 3) ===== */
+.sf-head { display: flex; align-items: center; gap: 18px; margin: 6px 0 20px; flex-wrap: wrap; }
+.sf-logo { width: 84px; height: 84px; border-radius: 18px; background: var(--field); border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; flex: none; }
+.sf-logo img { max-width: 90%; max-height: 90%; object-fit: contain; }
+.sf-logo-initial { font: 800 36px Poppins, sans-serif; color: var(--brand); }
+.sf-head-main { display: grid; gap: 4px; }
+.sf-head-main h2 { margin: 0; }
+.sf-type { font-size: 13px; color: var(--brand); font-weight: 600; }
+.sf-count { font-size: 12px; color: var(--muted); }
+.sf-section { margin: 18px 0; }
+.sf-section > h3 { margin: 0 0 10px; }
+
+/* "by <creator>" link on exam-prep cards + locked view */
+.ep-by { background: none; border: 0; color: var(--brand); font-weight: 600; font-size: 12px; cursor: pointer; padding: 4px 0 0; text-align: left; }
+.ep-by:hover { text-decoration: underline; }
+.ep-by-lg { font-size: 14px; margin-top: 6px; }

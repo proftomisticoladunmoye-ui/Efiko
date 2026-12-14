@@ -14,6 +14,7 @@ import Studio from './components/Studio.jsx';
 import CourseBuilder from './components/CourseBuilder.jsx';
 import ExamPrepBuilder from './components/ExamPrepBuilder.jsx';
 import CreatorBranding from './components/CreatorBranding.jsx';
+import CreatorStorefront from './components/CreatorStorefront.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
 import ExamReadiness from './components/ExamReadiness.jsx';
 import HomeDashboard from './components/HomeDashboard.jsx';
@@ -103,6 +104,8 @@ function SignInPrompt({ onSignIn, what }) {
 export default function App() {
   const [view, setView] = useState('library'); // 'library' (shell) | 'capsule' | 'studio' | 'admin'
   const [openOriginalId, setOpenOriginalId] = useState(null); // course to auto-open in Originals
+  const [storefrontOwner, setStorefrontOwner] = useState(null); // creator/org storefront to show
+  const [pendingPrepId, setPendingPrepId] = useState(null);     // exam-prep pack to auto-open
   const [answer, setAnswer] = useState(null); // streamed Ask answer { topic, text, streaming, err }
   const [board, setBoard] = useState(null);   // AI teaching-whiteboard sequence
   const [boarding, setBoarding] = useState(false); // generating a teaching sequence
@@ -158,6 +161,14 @@ export default function App() {
       setError('✓ Payment received — your plan and credits are being applied.');
       const u = new URL(window.location.href); u.searchParams.delete('billing'); u.searchParams.delete('ref'); u.searchParams.delete('checkout_id'); window.history.replaceState({}, '', u);
     })();
+  }, []);
+
+  // Deep link to a creator/organisation storefront: ?creator=<ownerId>.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('creator');
+    if (!id) return;
+    setStorefrontOwner(id); setView('storefront'); setShowLanding(false);
+    const u = new URL(window.location.href); u.searchParams.delete('creator'); window.history.replaceState({}, '', u);
   }, []);
 
   // Return from a bachs marketplace checkout: ?market=success&ref=… — verify, open Marketplace,
@@ -580,6 +591,7 @@ export default function App() {
 
   // A section-change helper: return to the shell and show a section.
   function goSection(id) { setView('library'); setSection(id); setNavOpen(false); setActive(null); setMarketSell(false); }
+  function openStorefront(ownerId) { if (!ownerId) return; setStorefrontOwner(ownerId); setView('storefront'); setShowLanding(false); setNavOpen(false); }
   // Creators: jump straight into their dashboard (Marketplace opened in sell mode).
   function openCreatorDashboard() { setView('library'); setSection('market'); setNavOpen(false); setActive(null); setMarketSell(true); }
   // Open a specific EFIKO course in the Originals player (e.g. after buying it in the marketplace).
@@ -598,7 +610,7 @@ export default function App() {
       case 'originals':
         return <Originals onAsk={handleAsk} signedIn={!!user} onSignIn={() => setAuthOpen(true)} openId={openOriginalId} onOpened={() => setOpenOriginalId(null)} />;
       case 'examprep':
-        return <ExamPrep onOpenMarket={() => goSection('market')} />;
+        return <ExamPrep onOpenMarket={() => goSection('market')} onOpenStorefront={openStorefront} initialPrepId={pendingPrepId} onPrepOpened={() => setPendingPrepId(null)} />;
       case 'courses':
         return (<>
           <Programmes onEnrolProgramme={enrolProgrammeAction} />
@@ -746,6 +758,13 @@ export default function App() {
             <ExamPrepBuilder onBack={() => goSection('teach')} />
           ) : view === 'branding' ? (
             <CreatorBranding onBack={() => goSection('teach')} />
+          ) : view === 'storefront' ? (
+            <CreatorStorefront
+              ownerId={storefrontOwner}
+              onBack={() => goSection('examprep')}
+              onOpenPrep={(id) => { setPendingPrepId(id); goSection('examprep'); }}
+              onOpenCourses={() => goSection('courses')}
+            />
           ) : view === 'admin' ? (
             <AdminPanel onBack={() => goSection('teach')} />
           ) : (

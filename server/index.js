@@ -25,6 +25,7 @@ import { getPrep, listMyPreps, listPublishedPreps, createOrUpdatePrep, addQuesti
 import { recordProgress, progressForUsers, getProgress, listProgress } from './core/progress.js';
 import { issueCertificate, listCertificates, verifyBySerial, countCertificates } from './core/certificates.js';
 import { getBranding as getCreatorBranding, setLogo as setCreatorLogo, certBrandFor, getBrandingPrice, setBrandingPrice } from './core/branding.js';
+import { getStorefront, listStorefronts, moreByOwner } from './core/storefront.js';
 import { createDiscussion, listDiscussions, getDiscussion, addMessage, touchDiscussion, recentMessages, addResource } from './core/thinkspace.js';
 import { getCredits, spend, costOf } from './core/credits.js';
 import { getWallet, ledger as creditLedger, refund as refundCredits, getCosts, saveCosts, credit as grantCredits } from './core/wallet.js';
@@ -1259,6 +1260,22 @@ const server = createServer(async (req, res) => {
     if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
     const body = await readBody(req);
     return json(res, 200, { price: await setBrandingPrice(body) });
+  }
+
+  // --- Creator / organisation storefronts (public, read-only) ---
+  if (req.method === 'GET' && url.pathname === '/storefronts') {
+    return json(res, 200, { storefronts: await listStorefronts() });
+  }
+  if (req.method === 'GET' && url.pathname.match(/^\/storefront\/[^/]+\/more$/)) {
+    const ownerId = decodeURIComponent(url.pathname.split('/')[2]);
+    const exclude = url.searchParams.get('exclude') || '';
+    return json(res, 200, await moreByOwner(ownerId, exclude));
+  }
+  if (req.method === 'GET' && url.pathname.startsWith('/storefront/')) {
+    const ownerId = decodeURIComponent(url.pathname.slice('/storefront/'.length));
+    const sf = await getStorefront(ownerId);
+    if (!sf) return json(res, 404, { error: 'storefront not found' });
+    return json(res, 200, { storefront: sf });
   }
 
   // Lecturer: progress of everyone in a class.

@@ -134,7 +134,7 @@ export function renderPage(page, extraHtml = '') {
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span>${esc(page.product)}</span></nav>
     <h1>${esc(page.h1)}</h1>
     <p class="intro">${esc(page.intro)}</p>
-    <a class="hero-cta" href="/">Start learning with ${esc(page.product)}</a>
+    <a class="hero-cta" href="${esc(page.heroHref || '/')}">${esc(page.heroLabel || `Start learning with ${page.product}`)}</a>
     ${page.sections.map((s) => `<section class="block"><h2>${esc(s.h2)}</h2><p>${esc(s.p)}</p></section>`).join('')}
     ${extraHtml}
     ${page.faqs?.length ? `<section class="block faq"><h2>Frequently asked questions</h2>${page.faqs.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}</section>` : ''}
