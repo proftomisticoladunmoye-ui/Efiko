@@ -21,6 +21,7 @@ import { sendWelcome, sendCompletion, runReengagementSweep, applyUnsubscribe, em
 import { listCourses, getCourse, courseIdOf } from './core/courses.js';
 import { getCourseDef, listMyCourses, createOrUpdateCourse, addGeneratedLesson, generateCourseFinalTest, setCourseFinalTest, publishCourse, deleteCourse } from './core/creatorCourses.js';
 import { accountCan } from './core/rbac.js';
+import { getPrep, listMyPreps, listPublishedPreps, createOrUpdatePrep, addQuestions as addPrepQuestions, setQuestions as setPrepQuestions, generateQuestions as generatePrepQuestions, publishPrep, deletePrep, parseQuestionCsv, CSV_TEMPLATE } from './core/examPreps.js';
 import { recordProgress, progressForUsers, getProgress, listProgress } from './core/progress.js';
 import { issueCertificate, listCertificates, verifyBySerial, countCertificates } from './core/certificates.js';
 import { createDiscussion, listDiscussions, getDiscussion, addMessage, touchDiscussion, recentMessages, addResource } from './core/thinkspace.js';
@@ -1102,6 +1103,84 @@ const server = createServer(async (req, res) => {
     if (!user) return json(res, 401, { error: 'unauthorized' });
     const body = await readBody(req);
     return json(res, 200, { ok: await deleteCourse(user, body.courseId) });
+  }
+
+  // --- Creator Exam Prep (Phase 2): a creator builds an exam-prep pack via AI, manual entry or
+  // Excel/CSV upload, prices it, and publishes. Specific GETs precede the generic /exam-preps/:id. ---
+  if (req.method === 'GET' && url.pathname === '/exam-preps/mine') {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthorized' });
+    return json(res, 200, { preps: (await listMyPreps(user.userId)).map((p) => ({ ...p, questionCount: (p.questions || []).length })) });
+  }
+  if (req.method === 'GET' && url.pathname === '/exam-preps/published') {
+    const preps = await listPublishedPreps();
+    return json(res, 200, { preps: preps.map((p) => ({ id: p.id, title: p.title, exam: p.exam, subject: p.subject, description: p.description, ownerName: p.ownerName, ownerId: p.ownerId, price: p.price, currency: p.currency, questionCount: (p.questions || []).length })) });
+  }
+  if (req.method === 'GET' && url.pathname === '/exam-preps/template.csv') {
+    res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="efiko-exam-prep-template.csv"' });
+    return res.end(CSV_TEMPLATE);
+  }
+  if (req.method === 'GET' && url.pathname.match(/^\/exam-preps\/builder\/[^/]+$/)) {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthorized' });
+    const id = decodeURIComponent(url.pathname.split('/').pop());
+    const p = await getPrep(id);
+    if (!p || p.ownerId !== user.userId) return json(res, 404, { error: 'exam prep not found' });
+    return json(res, 200, { prep: p });
+  }
+  if (req.method === 'GET' && url.pathname.match(/^\/exam-preps\/[^/]+$/)) {
+    const id = decodeURIComponent(url.pathname.split('/').pop());
+    const p = await getPrep(id);
+    if (!p || !p.published) return json(res, 404, { error: 'exam prep not found' });
+    const user = await authedUser(req);
+    const unlocked = !(p.price > 0) || (user && await hasCourseAccess(user.userId, p.id));
+    const base = { id: p.id, title: p.title, exam: p.exam, subject: p.subject, description: p.description, ownerName: p.ownerName, ownerId: p.ownerId, price: p.price, currency: p.currency, questionCount: (p.questions || []).length, gated: p.price > 0, owned: !!unlocked };
+    return json(res, 200, { prep: unlocked ? { ...base, questions: p.questions || [] } : base });
+  }
+  if (req.method === 'POST' && url.pathname === '/exam-preps/builder') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'You need a teaching account to build exam prep.' });
+    try { return json(res, 200, { prep: await createOrUpdatePrep(user, await readBody(req)) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/exam-preps/builder/generate') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    const body = await readBody(req);
+    try { return json(res, 200, { prep: await generatePrepQuestions(user, body.id, { count: body.count, difficulty: body.difficulty }) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/exam-preps/builder/questions') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    const body = await readBody(req);
+    try {
+      const prep = body.replace ? await setPrepQuestions(user, body.id, body.questions) : await addPrepQuestions(user, body.id, body.questions);
+      return json(res, 200, { prep });
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/exam-preps/builder/upload') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    const body = await readBody(req);
+    try {
+      const parsed = parseQuestionCsv(body.csv || '');
+      if (!parsed.length) return json(res, 400, { error: 'No valid rows found. Use the template columns: question, optionA–D, correct (A–D), explanation.' });
+      return json(res, 200, { prep: await addPrepQuestions(user, body.id, parsed), added: parsed.length });
+    } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/exam-preps/builder/publish') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    const body = await readBody(req);
+    try { return json(res, 200, { prep: await publishPrep(user, body.id) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/exam-preps/builder/delete') {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthorized' });
+    const body = await readBody(req);
+    return json(res, 200, { ok: await deletePrep(user, body.id) });
   }
   // --- Certificates (V2) ---
   if (req.method === 'POST' && url.pathname === '/certificates') {
