@@ -34,6 +34,8 @@ export default function OperatorConsole({ onExit }) {
   const [finance, setFinance] = useState(null);
   const [pendingWds, setPendingWds] = useState([]);
   const [cfg, setCfg] = useState({ platformPct: '', holdDays: '' });
+  const [featurable, setFeaturable] = useState(null);
+  const [featuredSel, setFeaturedSel] = useState([]); // [{kind,id}]
 
   const authed = useCallback((path, opts = {}) => fetch(`${GATEWAY}${path}`, {
     ...opts,
@@ -57,6 +59,20 @@ export default function OperatorConsole({ onExit }) {
   const loadFinance = useCallback(async () => {
     try { const r = await authed('/operator/finance'); if (r.ok) { const d = await r.json(); setFinance(d.finance); setPendingWds(d.pendingWithdrawals || []); setCfg({ platformPct: String(d.finance?.feePct ?? ''), holdDays: String(d.finance?.holdDays ?? '') }); } } catch { /* offline */ }
   }, [authed]);
+  const loadFeatured = useCallback(async () => {
+    try {
+      const [a, b] = await Promise.all([authed('/operator/featurable'), authed('/operator/featured')]);
+      if (a.ok) setFeaturable(await a.json());
+      if (b.ok) setFeaturedSel((await b.json()).items || []);
+    } catch { /* offline */ }
+  }, [authed]);
+  const isFeatured = (kind, id) => featuredSel.some((f) => f.kind === kind && f.id === id);
+  const toggleFeatured = (kind, id) => setFeaturedSel((cur) => isFeatured(kind, id) ? cur.filter((f) => !(f.kind === kind && f.id === id)) : [...cur, { kind, id }]);
+  async function saveFeatured() {
+    setBusy(true); setNote(null);
+    try { const r = await authed('/operator/featured', { method: 'POST', body: JSON.stringify({ items: featuredSel }) }); if (r.ok) { setFeaturedSel((await r.json()).items || []); setNote('✓ Featured list saved.'); } else setNote('Could not save.'); }
+    catch { setNote('Could not save.'); } finally { setBusy(false); }
+  }
 
   async function saveCfg(e) {
     e.preventDefault(); setBusy(true); setNote(null);
@@ -109,6 +125,8 @@ export default function OperatorConsole({ onExit }) {
 
   // Load finance data when its tab is first opened.
   useEffect(() => { if (token && tab === 'finance' && !finance) loadFinance(); }, [token, tab]); // eslint-disable-line
+  // Load featurable content when the Featured tab is first opened.
+  useEffect(() => { if (token && tab === 'featured' && !featurable) loadFeatured(); }, [token, tab]); // eslint-disable-line
 
   async function login(e) {
     e.preventDefault();
@@ -208,9 +226,9 @@ export default function OperatorConsole({ onExit }) {
       </div>
 
       <div className="op-tabs">
-        {['overview', 'originals', 'finance', 'payouts', 'announcements', 'careers'].map((t) => (
+        {['overview', 'originals', 'featured', 'finance', 'payouts', 'announcements', 'careers'].map((t) => (
           <button key={t} className={`op-tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>
-            {t === 'overview' ? 'Overview' : t === 'originals' ? `Originals${reviewQueue.length ? ` (${reviewQueue.length})` : ''}` : t === 'payouts' ? `Payouts${(payouts?.length) ? ` (${payouts.length})` : ''}` : t === 'announcements' ? 'Announcements' : 'Careers'}
+            {t === 'overview' ? 'Overview' : t === 'originals' ? `Originals${reviewQueue.length ? ` (${reviewQueue.length})` : ''}` : t === 'featured' ? 'Featured' : t === 'finance' ? 'Finance' : t === 'payouts' ? `Payouts${(payouts?.length) ? ` (${payouts.length})` : ''}` : t === 'announcements' ? 'Announcements' : 'Careers'}
           </button>
         ))}
       </div>
@@ -275,6 +293,47 @@ export default function OperatorConsole({ onExit }) {
               <button className="ghost" onClick={() => setStatus(c.courseId, 'draft')}>Unpublish</button>
             </div>
           ))}
+        </div>
+      )}
+
+      {tab === 'featured' && (
+        <div className="op-section">
+          <h3>Featured on the landing page</h3>
+          <p className="admin-sub">Pick the courses and exam-prep packs to promote on Efiko’s landing page. Selected items appear to visitors in the order you tick them.</p>
+          {!featurable ? <p className="admin-sub">Loading…</p> : (
+            <>
+              {featuredSel.length > 0 && <p className="admin-sub">{featuredSel.length} selected</p>}
+              {(featurable.courses?.length || featurable.preps?.length) ? (
+                <>
+                  {featurable.courses?.length > 0 && (
+                    <div className="op-feat-group">
+                      <h4>Courses</h4>
+                      {featurable.courses.map((c) => (
+                        <label key={c.id} className={`op-feat-row${isFeatured('course', c.id) ? ' is-on' : ''}`}>
+                          <input type="checkbox" checked={isFeatured('course', c.id)} onChange={() => toggleFeatured('course', c.id)} />
+                          <span className="op-feat-title">{c.title}</span>
+                          <span className="op-feat-meta">{c.ownerName} · {c.price > 0 ? `${c.currency} ${c.price}` : 'Free'}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {featurable.preps?.length > 0 && (
+                    <div className="op-feat-group">
+                      <h4>Exam prep</h4>
+                      {featurable.preps.map((p) => (
+                        <label key={p.id} className={`op-feat-row${isFeatured('prep', p.id) ? ' is-on' : ''}`}>
+                          <input type="checkbox" checked={isFeatured('prep', p.id)} onChange={() => toggleFeatured('prep', p.id)} />
+                          <span className="op-feat-title">{p.title}</span>
+                          <span className="op-feat-meta">{p.ownerName}{p.exam ? ` · ${p.exam}` : ''} · {p.price > 0 ? `${p.currency} ${p.price}` : 'Free'}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  <button className="op-primary" disabled={busy} onClick={saveFeatured}>{busy ? 'Saving…' : 'Save featured list'}</button>
+                </>
+              ) : <p className="admin-sub">No published courses or exam-prep packs yet.</p>}
+            </>
+          )}
         </div>
       )}
 

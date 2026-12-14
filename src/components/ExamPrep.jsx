@@ -20,6 +20,8 @@ export default function ExamPrep({ onOpenMarket, onOpenStorefront, initialPrepId
   const [err, setErr] = useState(null);
   const [preps, setPreps] = useState([]);       // published creator/org packs
   const [locked, setLocked] = useState(null);   // a gated pack the learner hasn't bought
+  const [cq, setCq] = useState('');             // creator-pack search query
+  const [cfilter, setCfilter] = useState('all');// all | free | paid
 
   useEffect(() => { fetchPublishedPreps().then(setPreps); }, []);
 
@@ -94,11 +96,31 @@ export default function ExamPrep({ onOpenMarket, onOpenStorefront, initialPrepId
       <section className="market examprep">
         <h2>🎓 Exam Prep</h2>
         <p className="lib-sub">Practise for real exams with AI-generated, exam-style questions. Pick an exam to begin.</p>
-        {preps.length > 0 && (
+        {preps.length > 0 && (() => {
+          const q = cq.trim().toLowerCase();
+          const shown = preps.filter((p) => {
+            if (cfilter === 'free' && p.price > 0) return false;
+            if (cfilter === 'paid' && !(p.price > 0)) return false;
+            if (!q) return true;
+            return [p.title, p.exam, p.subject, p.ownerName, p.description].filter(Boolean).some((s) => s.toLowerCase().includes(q));
+          });
+          const showControls = preps.length > 3;
+          return (
           <div className="ep-region">
             <h3>From Efiko creators</h3>
+            {showControls && (
+              <div className="ep-filters">
+                <input className="ep-search" placeholder="Search creators’ exam prep…" value={cq} onChange={(e) => setCq(e.target.value)} />
+                <div className="ep-chips">
+                  {['all', 'free', 'paid'].map((f) => (
+                    <button key={f} className={`ep-chip${cfilter === f ? ' is-on' : ''}`} onClick={() => setCfilter(f)}>{f === 'all' ? 'All' : f === 'free' ? 'Free' : 'Paid'}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {shown.length === 0 ? <p className="studio-sub">No packs match your search.</p> : (
             <div className="ep-grid">
-              {preps.map((p) => (
+              {shown.map((p) => (
                 <div key={p.id} className="ep-card" role="button" tabIndex={0}
                   onClick={() => openPrep(p)}
                   onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openPrep(p); } }}>
@@ -112,8 +134,10 @@ export default function ExamPrep({ onOpenMarket, onOpenStorefront, initialPrepId
                 </div>
               ))}
             </div>
+            )}
           </div>
-        )}
+          );
+        })()}
         {regions.map((r) => (
           <div key={r} className="ep-region">
             <h3>{r}</h3>

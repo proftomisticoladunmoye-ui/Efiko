@@ -26,6 +26,7 @@ import { recordProgress, progressForUsers, getProgress, listProgress } from './c
 import { issueCertificate, listCertificates, verifyBySerial, countCertificates } from './core/certificates.js';
 import { getBranding as getCreatorBranding, setLogo as setCreatorLogo, certBrandFor, getBrandingPrice, setBrandingPrice } from './core/branding.js';
 import { getStorefront, listStorefronts, moreByOwner } from './core/storefront.js';
+import { getFeatured, getFeaturedIds, setFeaturedIds, listFeaturable } from './core/featured.js';
 import { createDiscussion, listDiscussions, getDiscussion, addMessage, touchDiscussion, recentMessages, addResource } from './core/thinkspace.js';
 import { getCredits, spend, costOf } from './core/credits.js';
 import { getWallet, ledger as creditLedger, refund as refundCredits, getCosts, saveCosts, credit as grantCredits } from './core/wallet.js';
@@ -1260,6 +1261,24 @@ const server = createServer(async (req, res) => {
     if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
     const body = await readBody(req);
     return json(res, 200, { price: await setBrandingPrice(body) });
+  }
+
+  // --- Featured content (public read; operator curates) ---
+  if (req.method === 'GET' && url.pathname === '/featured') {
+    return json(res, 200, { featured: await getFeatured() });
+  }
+  if (req.method === 'GET' && url.pathname === '/operator/featurable') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    return json(res, 200, await listFeaturable());
+  }
+  if (req.method === 'GET' && url.pathname === '/operator/featured') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    return json(res, 200, { items: await getFeaturedIds() });
+  }
+  if (req.method === 'POST' && url.pathname === '/operator/featured') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const body = await readBody(req);
+    return json(res, 200, { items: await setFeaturedIds(body.items) });
   }
 
   // --- Creator / organisation storefronts (public, read-only) ---

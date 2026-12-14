@@ -697,6 +697,7 @@ export default function App() {
           onAsk={(topic) => { enterApp(); handleAsk(topic); }}
           onExplore={(sec) => { enterApp(); goSection(sec); }}
           onPricing={() => { enterApp(); goSection('pricing'); }}
+          onOpenContent={(f) => { enterApp(); if (f.kind === 'prep') { setPendingPrepId(f.id); goSection('examprep'); } else if (f.ownerId) { openStorefront(f.ownerId); } else { goSection('courses'); } }}
         />
         {authOpen && (
           <AuthPanel

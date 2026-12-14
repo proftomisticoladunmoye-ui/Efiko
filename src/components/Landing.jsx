@@ -7,7 +7,11 @@
 // weak connection — the same low-bandwidth ethos as Efiko Lite.
 import { useEffect, useState } from 'react';
 import { fetchPublicStats, niceCount } from '../stats.js';
+import { fetchFeatured } from '../storefront.js';
 import { SEGMENTS } from '../segments.js';
+
+const F_SYMBOL = { NGN: '₦', USD: '$', GHS: '₵', KES: 'KSh', ZAR: 'R', UGX: 'USh', TZS: 'TSh', RWF: 'FRw', XOF: 'CFA', EGP: 'E£', EUR: '€', GBP: '£' };
+const fMoney = (n, c) => (n > 0 ? `${F_SYMBOL[c] || ''}${Number(n || 0).toLocaleString()}` : 'Free');
 import { usePerfMode } from '../perfMode.js';
 
 const FEATURES = [
@@ -27,7 +31,9 @@ const LOOP = [
   { k: 'Teach back', icon: '💬' }
 ];
 
-export default function Landing({ onGetStarted, onSignIn, onAsk, onExplore, onSelectSegment, onPricing }) {
+export default function Landing({ onGetStarted, onSignIn, onAsk, onExplore, onSelectSegment, onPricing, onOpenContent }) {
+  const [featured, setFeatured] = useState([]);
+  useEffect(() => { fetchFeatured().then(setFeatured); }, []);
   const [stats, setStats] = useState(null);
   const [q, setQ] = useState('');
   const { effective } = usePerfMode();
@@ -112,6 +118,27 @@ export default function Landing({ onGetStarted, onSignIn, onAsk, onExplore, onSe
           ))}
         </ol>
       </section>
+
+      {/* Featured courses & exam prep (operator-curated) */}
+      {featured.length > 0 && (
+        <section className="lp-section lp-featured" id="lp-featured">
+          <h2 className="lp-h2">Featured on Efiko</h2>
+          <p className="lp-sub">Handpicked courses and exam prep from Efiko creators and institutions.</p>
+          <div className="lp-feat-grid">
+            {featured.map((f) => (
+              <button key={`${f.kind}-${f.id}`} className="lp-feat-card" onClick={() => onOpenContent && onOpenContent(f)}>
+                <span className="lp-feat-badge">{f.kind === 'prep' ? (f.exam || 'Exam Prep') : 'Course'}</span>
+                <strong className="lp-feat-title">{f.title}</strong>
+                {f.description && <span className="lp-feat-desc">{f.description}</span>}
+                <span className="lp-feat-foot">
+                  <span className="lp-feat-by">by {f.ownerName}</span>
+                  <span className="lp-feat-price">{f.kind === 'prep' ? `${f.questionCount} Qs · ` : ''}{fMoney(f.price, f.currency)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Features */}
       <section className="lp-section" id="lp-features">
