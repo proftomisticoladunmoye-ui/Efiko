@@ -1494,6 +1494,14 @@ button.set-link:hover { border-color: var(--brand-2); }
 .ann-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .ann-cta { background: var(--brand); color: var(--brand-ink); border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .ann-close { background: transparent; border: 0; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px; }
+/* Mobile: stop the CTA squeezing the text into a tall narrow column — drop it to its own row. */
+@media (max-width: 560px) {
+  .ann-banner { flex-wrap: wrap; align-items: flex-start; position: relative; padding-top: 14px; }
+  .ann-close { position: absolute; top: 6px; right: 8px; }
+  .ann-body { flex: 1 1 auto; }
+  .ann-actions { order: 3; width: 100%; margin-top: 10px; }
+  .ann-cta { flex: 1; }
+}
 .op-ann-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .op-ann { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .op-ann.off { opacity: .55; }
