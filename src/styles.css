@@ -1963,3 +1963,23 @@ button.set-link:hover { border-color: var(--brand-2); }
 .ep-locked-cover { width: 100%; max-width: 420px; aspect-ratio: 16/9; border-radius: 14px; }
 .ep-locked-meta { color: var(--muted); font-size: 13px; }
 .ep-locked-price { font-size: 24px; font-weight: 800; color: var(--brand-2); margin: 4px 0; }
+
+/* ===== Creator branding + certificate co-branding ===== */
+.brand-logo-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.brand-logo-preview { width: 140px; height: 140px; border: 1px dashed var(--line); border-radius: 12px; display: grid; place-items: center; background: var(--field); overflow: hidden; flex: none; }
+.brand-logo-preview img { max-width: 92%; max-height: 92%; object-fit: contain; }
+.brand-logo-empty { color: var(--muted); font-size: 13px; }
+.brand-logo-actions { flex: 1; min-width: 200px; display: grid; gap: 8px; }
+.brand-name-label { display: grid; gap: 6px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.brand-status { background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.brand-status.is-active { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.brand-status-badge { display: inline-block; background: var(--brand); color: #fff; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 999px; margin-bottom: 6px; }
+.brand-unlock-row { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+.brand-price { font-size: 22px; font-weight: 800; color: var(--brand-2); }
+.brand-price small { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* Co-branded certificate header: creator logo "on" Efiko */
+.cert-cobrand { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.cert-logo-brand { max-height: 54px; max-width: 200px; width: auto; object-fit: contain; }
+.cert-cobrand-on { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #6b7280; letter-spacing: .4px; }
+.cert-logo-efiko { height: 20px; width: auto; vertical-align: middle; }

@@ -103,7 +103,14 @@ export default function CertificateCard({ cert, onClose }) {
             <span className="cert-corner br"><CornerFlourish /></span>
             <div className="cert-seal-wrap"><VerifiedSeal /></div>
 
-            <img className="cert-logo" src="/logo.png" alt="Efiko" />
+            {cert.brandLogo ? (
+              <div className="cert-cobrand">
+                <img className="cert-logo cert-logo-brand" src={cert.brandLogo} alt={cert.brandName || 'Issuer'} />
+                <span className="cert-cobrand-on">on <img className="cert-logo-efiko" src="/logo.png" alt="Efiko" /></span>
+              </div>
+            ) : (
+              <img className="cert-logo" src="/logo.png" alt="Efiko" />
+            )}
             <div className="cert-title">CERTIFICATE</div>
             <div className="cert-oa">OF ACHIEVEMENT</div>
 

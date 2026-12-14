@@ -8,6 +8,7 @@ import { getPlan } from './plans.js';
 import { getBundle } from './bundles.js';
 import { setSubscription } from './subscriptions.js';
 import { credit as walletCredit } from './wallet.js';
+import { activateCertBranding, getBrandingPrice } from './branding.js';
 import * as bachs from './payments/bachs.js';
 
 const PAYMENTS = 'payments';
@@ -60,6 +61,24 @@ export async function startBundleCheckout(user, bundleId, baseUrl) {
   return { checkoutUrl, reference };
 }
 
+// Start a certificate co-branding checkout (one-off unlock, "equivalent of $2"). Once paid, the
+// creator/org's logo appears on every certificate their courses issue. Price is server-set.
+export async function startCertBrandingCheckout(user, baseUrl) {
+  if (!billingConfigured()) { const e = new Error('Payments are not yet activated.'); e.code = 503; throw e; }
+  const price = await getBrandingPrice();
+  const reference = `brand_${user.userId}_${randomBytes(5).toString('hex')}`;
+  await newPayment({ reference, userId: user.userId, kind: 'cert_branding', amount: price.amount, currency: price.currency });
+  const { checkoutUrl, checkoutId } = await bachs.createCheckout({
+    amount: price.amount, currency: price.currency, reference,
+    customer: { email: user.email, name: user.name },
+    successUrl: `${baseUrl}/?billing=success&ref=${reference}`,
+    cancelUrl: `${baseUrl}/?billing=cancel`,
+    metadata: { kind: 'cert_branding', userId: user.userId, reference }
+  });
+  const p = await getPayment(reference); p.checkoutId = checkoutId; await kvPut(PAYMENTS, reference, p);
+  return { checkoutUrl, reference };
+}
+
 // Apply a successful payment exactly once. Returns the fulfilment result.
 async function fulfill(reference) {
   const p = await getPayment(reference);
@@ -73,6 +92,8 @@ async function fulfill(reference) {
   } else if (p.kind === 'bundle') {
     const bundle = await getBundle(p.bundleId);
     if (bundle) await walletCredit(p.userId, bundle.credits, { bucket: 'purchased', source: 'purchase', operation: 'purchase', expiresAt: Date.now() + (bundle.validityDays || 365) * DAY });
+  } else if (p.kind === 'cert_branding') {
+    await activateCertBranding(p.userId);
   }
   // minimal invoice record
   await kvPut(INVOICES, `inv_${reference}`, { id: `inv_${reference}`, userId: p.userId, reference, amount: p.amount, currency: p.currency, kind: p.kind, status: 'paid', issuedAt: Date.now() });

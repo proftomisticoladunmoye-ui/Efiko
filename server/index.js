@@ -24,6 +24,7 @@ import { accountCan } from './core/rbac.js';
 import { getPrep, listMyPreps, listPublishedPreps, createOrUpdatePrep, addQuestions as addPrepQuestions, setQuestions as setPrepQuestions, generateQuestions as generatePrepQuestions, publishPrep, deletePrep, parseQuestionCsv, CSV_TEMPLATE } from './core/examPreps.js';
 import { recordProgress, progressForUsers, getProgress, listProgress } from './core/progress.js';
 import { issueCertificate, listCertificates, verifyBySerial, countCertificates } from './core/certificates.js';
+import { getBranding as getCreatorBranding, setLogo as setCreatorLogo, certBrandFor, getBrandingPrice, setBrandingPrice } from './core/branding.js';
 import { createDiscussion, listDiscussions, getDiscussion, addMessage, touchDiscussion, recentMessages, addResource } from './core/thinkspace.js';
 import { getCredits, spend, costOf } from './core/credits.js';
 import { getWallet, ledger as creditLedger, refund as refundCredits, getCosts, saveCosts, credit as grantCredits } from './core/wallet.js';
@@ -60,7 +61,7 @@ import { createAnnouncement, listAnnouncements, setAnnouncementActive, deleteAnn
 import { getPublicPlans } from './core/plans.js';
 import { getSubscriptionView, cancelSubscription, setAutoRenew } from './core/subscriptions.js';
 import { getBundles } from './core/bundles.js';
-import { billingProvider, billingConfigured, startSubscriptionCheckout, startBundleCheckout, verifyAndFulfill, handleWebhook } from './core/billing.js';
+import { billingProvider, billingConfigured, startSubscriptionCheckout, startBundleCheckout, startCertBrandingCheckout, verifyAndFulfill, handleWebhook } from './core/billing.js';
 import { verifyWebhook as verifyBachsWebhook } from './core/payments/bachs.js';
 import { ensureEnrolCode as instEnsureCode, setSeatLimit as instSetSeatLimit, listMembers as instListMembers, removeMember as instRemoveMember, joinByCode as instJoinByCode, bulkEnrol as instBulkEnrol, claimInviteOnSignup as instClaimInvite, analytics as institutionAnalytics } from './core/institutionSeats.js';
 
@@ -1203,7 +1204,14 @@ const server = createServer(async (req, res) => {
         needed: CERT_PASS_MARK, have: have < 0 ? null : have
       });
     }
-    const cert = await issueCertificate({ userId: user.userId, userName: user.name, courseId, courseTitle: course.title, score: have });
+    // Co-branding: if this course's creator/org has paid to brand their certificates AND uploaded
+    // a logo, stamp it on the certificate; otherwise it carries the Efiko logo alone.
+    const brand = def?.ownerId ? await certBrandFor(def.ownerId) : null;
+    const cert = await issueCertificate({
+      userId: user.userId, userName: user.name, courseId, courseTitle: course.title, score: have,
+      brandLogo: brand?.logo || null, brandName: brand?.brandName || null,
+      issuer: brand?.brandName || 'EFIKO'
+    });
     return json(res, 200, { certificate: cert });
   }
   if (req.method === 'GET' && url.pathname === '/certificates') {
@@ -1216,7 +1224,41 @@ const server = createServer(async (req, res) => {
     const serial = decodeURIComponent(url.pathname.slice('/verify/'.length));
     const cert = await verifyBySerial(serial);
     if (!cert) return json(res, 404, { valid: false });
-    return json(res, 200, { valid: true, name: cert.userName, courseTitle: cert.courseTitle, score: cert.score, issuedAt: cert.issuedAt, serial: cert.serial, competencies: cert.competencies || null, hours: cert.hours ?? null, issuer: cert.issuer || 'EFIKO' });
+    return json(res, 200, { valid: true, name: cert.userName, courseTitle: cert.courseTitle, score: cert.score, issuedAt: cert.issuedAt, serial: cert.serial, competencies: cert.competencies || null, hours: cert.hours ?? null, issuer: cert.issuer || 'EFIKO', brandLogo: cert.brandLogo || null, brandName: cert.brandName || null });
+  }
+
+  // --- Creator / organisation branding (logo + paid certificate co-branding) ---
+  if (req.method === 'GET' && url.pathname === '/branding') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'You need a teaching account to manage branding.' });
+    const b = await getCreatorBranding(user.userId);
+    const price = await getBrandingPrice();
+    return json(res, 200, {
+      branding: { logo: b?.logo || null, brandName: b?.brandName || '', certBranding: !!b?.certBranding },
+      price, paymentsConfigured: billingConfigured()
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/branding/logo') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    const body = await readBody(req);
+    try { const rec = await setCreatorLogo(user, body); return json(res, 200, { branding: { logo: rec.logo || null, brandName: rec.brandName || '', certBranding: !!rec.certBranding } }); }
+    catch (e) { return json(res, e.code || 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/branding/checkout') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    try { const r = await startCertBrandingCheckout(user, selfBase(req)); return json(res, 200, r); }
+    catch (e) { return json(res, e.code || 500, { error: e.message }); }
+  }
+  if (req.method === 'GET' && url.pathname === '/operator/branding-price') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    return json(res, 200, { price: await getBrandingPrice() });
+  }
+  if (req.method === 'POST' && url.pathname === '/operator/branding-price') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const body = await readBody(req);
+    return json(res, 200, { price: await setBrandingPrice(body) });
   }
 
   // Lecturer: progress of everyone in a class.
