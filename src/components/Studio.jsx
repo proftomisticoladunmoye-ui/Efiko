@@ -71,7 +71,8 @@ export default function Studio({ onGenerate, onPublish, onOpenPublished, onBack,
           { icon: '📄', label: 'Explanation' },
           { icon: '🖼️', label: 'Whiteboard' },
           { icon: '📺', label: 'Video' },
-          { icon: '✅', label: 'Quiz' },
+          { icon: '✅', label: 'Practice quiz' },
+          { icon: '🎓', label: 'Final test' },
           { icon: '🃏', label: 'Flashcards' }
         ]}
         tips={[

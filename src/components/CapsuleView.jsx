@@ -128,29 +128,36 @@ function VoiceBlock({ block, capsule }) {
   );
 }
 
-function QuizBlock({ block, capsule }) {
+// Pass mark a learner must reach on the final test to earn the certificate (mirrors the
+// server's CERT_PASS_MARK default). The server is the real gate; this just guides the UI.
+const PASS_MARK = 70;
+
+// Shared question runner. mode 'practice' reveals correctness as each question is answered
+// (self-check during the lesson). mode 'exam' hides correctness until the learner submits all
+// answers, then grades against PASS_MARK — a real final test.
+function QuizRunner({ items, mode, onComplete, retryLabel }) {
   const [picked, setPicked] = useState({});
+  const [submitted, setSubmitted] = useState(false);
   const recorded = useRef(false);
-  const items = block.items;
+  const exam = mode === 'exam';
   const answered = Object.keys(picked).length;
-  const allDone = answered === items.length;
+  const allAnswered = answered === items.length;
+  const graded = exam ? submitted : allAnswered; // when results are visible
   const score = items.reduce((s, it, i) => s + (picked[i] === it.answer ? 1 : 0), 0);
-  const pct = Math.round((score / items.length) * 100);
+  const pct = items.length ? Math.round((score / items.length) * 100) : 0;
+  const passed = pct >= PASS_MARK;
 
-  // Record the result once per attempt → feeds the Exam Mode Readiness Score.
   useEffect(() => {
-    if (allDone && !recorded.current && capsule) {
+    if (graded && !recorded.current) {
       recorded.current = true;
-      recordMastery(capsule, score, items.length).catch(() => {});
-      // Also report to the server (progress + certificates) when signed in.
-      reportProgress({ university: capsule.meta?.university, course: capsule.meta?.course, event: 'quiz', score, total: items.length });
+      onComplete?.(score, items.length, pct, passed);
     }
-  }, [allDone, capsule, score, items.length]);
+  }, [graded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const retry = () => { setPicked({}); recorded.current = false; };
+  const retry = () => { setPicked({}); setSubmitted(false); recorded.current = false; };
 
   return (
-    <div className="quiz">
+    <div className={`quiz ${exam ? 'quiz-exam' : ''}`}>
       {items.map((item, i) => (
         <div key={i} className="quiz-item">
           <p className="quiz-q">{i + 1}. {item.q}</p>
@@ -158,14 +165,14 @@ function QuizBlock({ block, capsule }) {
             {item.options.map((opt, o) => {
               const chosen = picked[i];
               const isChosen = chosen === o;
-              const reveal = chosen !== undefined;
+              const reveal = exam ? submitted : chosen !== undefined;
               const correct = o === item.answer;
-              const cls = !reveal ? '' : correct ? 'correct' : isChosen ? 'wrong' : '';
+              const cls = !reveal ? (isChosen ? 'picked' : '') : correct ? 'correct' : isChosen ? 'wrong' : '';
               return (
                 <button
                   key={o}
                   className={`quiz-opt ${cls}`}
-                  disabled={reveal}
+                  disabled={exam ? submitted : chosen !== undefined}
                   onClick={() => setPicked((p) => ({ ...p, [i]: o }))}
                 >
                   {opt}
@@ -175,13 +182,60 @@ function QuizBlock({ block, capsule }) {
           </div>
         </div>
       ))}
-      {allDone && (
-        <div className="quiz-result">
-          <span>You scored <strong>{score}/{items.length}</strong> ({pct}%) {pct >= 80 ? '🎉' : pct >= 50 ? '👍' : '📚'}</span>
-          <button className="quiz-retry" onClick={retry}>Try again</button>
+
+      {exam && !submitted && (
+        <button className="quiz-submit" disabled={!allAnswered} onClick={() => setSubmitted(true)}>
+          {allAnswered ? 'Submit final test' : `Answer all ${items.length} questions to submit`}
+        </button>
+      )}
+
+      {graded && (
+        <div className={`quiz-result ${exam ? (passed ? 'is-pass' : 'is-fail') : ''}`}>
+          {exam ? (
+            <span>
+              {passed
+                ? <>✅ <strong>Passed — {pct}%</strong> ({score}/{items.length}). You’ve met the {PASS_MARK}% requirement — claim your certificate from the course.</>
+                : <>📚 <strong>{pct}%</strong> ({score}/{items.length}). You need {PASS_MARK}% to pass — review the lesson and retake the test.</>}
+            </span>
+          ) : (
+            <span>You scored <strong>{score}/{items.length}</strong> ({pct}%) {pct >= 80 ? '🎉' : pct >= 50 ? '👍' : '📚'}</span>
+          )}
+          <button className="quiz-retry" onClick={retry}>{retryLabel || 'Try again'}</button>
         </div>
       )}
     </div>
+  );
+}
+
+function QuizBlock({ block, capsule }) {
+  const items = block.items || [];
+  // If this lesson has a dedicated final test, the practice quiz no longer gates the
+  // certificate (it reports a non-gating 'practice' event); the final test is the gate.
+  const hasFinal = capsule?.blocks?.some((b) => b.type === 'finalTest' && b.items?.length);
+  const onComplete = (score, total) => {
+    recordMastery(capsule, score, total).catch(() => {});
+    reportProgress({ university: capsule?.meta?.university, course: capsule?.meta?.course, event: hasFinal ? 'practice' : 'quiz', score, total });
+  };
+  return (
+    <>
+      {hasFinal && <p className="quiz-intro">Practice questions — check your understanding. Your certificate is earned on the <strong>Final Test</strong> tab.</p>}
+      <QuizRunner items={items} mode="practice" onComplete={onComplete} />
+    </>
+  );
+}
+
+function FinalTestBlock({ block, capsule }) {
+  const items = block.items || [];
+  const onComplete = (score, total) => {
+    recordMastery(capsule, score, total).catch(() => {});
+    // The graded final test is the authoritative certificate gate (server checks bestQuizPct).
+    reportProgress({ university: capsule?.meta?.university, course: capsule?.meta?.course, event: 'quiz', score, total });
+  };
+  return (
+    <>
+      <p className="quiz-intro">🎓 <strong>Final Test</strong> — {items.length} questions. Score {PASS_MARK}% or higher to earn this lesson’s certificate. Answer every question, then submit.</p>
+      <QuizRunner items={items} mode="exam" onComplete={onComplete} retryLabel="Retake test" />
+    </>
   );
 }
 
@@ -226,6 +280,7 @@ const RENDERERS = {
   video: VideoBlock,
   voice: VoiceBlock,
   quiz: QuizBlock,
+  finalTest: FinalTestBlock,
   flashcards: FlashcardsBlock,
   summary: SummaryBlock
 };
@@ -237,6 +292,7 @@ const TAB = {
   video: { icon: '📺', label: 'Video' },
   voice: { icon: '🔊', label: 'Voice' },
   quiz: { icon: '✅', label: 'Quiz' },
+  finalTest: { icon: '🎓', label: 'Final Test' },
   flashcards: { icon: '🃏', label: 'Flashcards' },
   summary: { icon: '📌', label: 'Summary' }
 };

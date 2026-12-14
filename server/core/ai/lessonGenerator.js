@@ -22,7 +22,8 @@ Produce ONE short "learning capsule" — a single 3–5 minute micro-lesson on t
 - "text": the core explanation, 90–140 words, step-by-step where it helps.
 - "whiteboardSvg": a SMALL, self-contained SVG illustrating the idea. Use viewBox "0 0 480 260", a white background rect, and at most ~12 simple shapes/labels. Limit to a few colors (e.g. #0f766e, #15803d, #b45309, #334155). NO <script>, NO <foreignObject>, NO external images or hrefs. Keep it under ~2KB. Use ASCII text in labels (write "theta" not the Greek symbol).
 - "whiteboardCaption": one sentence describing the figure.
-- "quiz": EXACTLY 3 multiple-choice questions; each has EXACTLY 4 options; "answer" is the 0-based index of the correct option.
+- "quiz": EXACTLY 3 multiple-choice PRACTICE questions; each has EXACTLY 4 options; "answer" is the 0-based index of the correct option. These are for self-check during the lesson.
+- "finalTest": EXACTLY 5 multiple-choice questions that assess the WHOLE lesson (not the same as the practice quiz); each has EXACTLY 4 options; "answer" is the 0-based index. These must be answerable only by someone who understood the lesson — this is the graded final test a learner must pass to earn the certificate.
 - "flashcards": EXACTLY 4 cards (front = term, back = short definition).
 - "summary": 1–2 sentences.`;
 
@@ -33,6 +34,13 @@ const CapsuleSchema = z.object({
   whiteboardSvg: z.string(),
   whiteboardCaption: z.string(),
   quiz: z.array(
+    z.object({
+      q: z.string(),
+      options: z.array(z.string()),
+      answer: z.number().int()
+    })
+  ),
+  finalTest: z.array(
     z.object({
       q: z.string(),
       options: z.array(z.string()),
@@ -84,9 +92,10 @@ function toCapsule(d, { university, course, topic }) {
       { type: 'voice', sizeKB: 0, codec: 'opus', ref: null, pending: 'Stage 6 — Voice Tutor' },
       { type: 'quiz', items: d.quiz },
       { type: 'flashcards', items: d.flashcards },
-      { type: 'summary', sizeKB: kb(d.summary), value: d.summary }
+      { type: 'summary', sizeKB: kb(d.summary), value: d.summary },
+      ...(Array.isArray(d.finalTest) && d.finalTest.length ? [{ type: 'finalTest', items: d.finalTest }] : [])
     ],
-    actions: ['QUIZ', 'VOICE', 'FLASHCARDS', 'DOWNLOAD'],
+    actions: ['QUIZ', 'VOICE', 'FLASHCARDS', 'FINALTEST', 'DOWNLOAD'],
     totalSizeKB: textKB + svgKB + kb(d.summary) + 2,
     offlineReady: true
   };
@@ -102,7 +111,7 @@ async function author(userContent, meta) {
   const client = getClient();
   const res = await client.beta.messages.parse({
     model: ASK_MODEL,
-    max_tokens: 4000,
+    max_tokens: 5000,
     ...(ASK_THINKS ? { thinking: { type: 'adaptive' } } : {}),
     system: SYSTEM,
     messages: [{ role: 'user', content: userContent }],
