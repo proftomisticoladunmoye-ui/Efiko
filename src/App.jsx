@@ -15,6 +15,7 @@ import CourseBuilder from './components/CourseBuilder.jsx';
 import ExamPrepBuilder from './components/ExamPrepBuilder.jsx';
 import CreatorBranding from './components/CreatorBranding.jsx';
 import CreatorStorefront from './components/CreatorStorefront.jsx';
+import Faq from './components/Faq.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
 import ExamReadiness from './components/ExamReadiness.jsx';
 import HomeDashboard from './components/HomeDashboard.jsx';
@@ -106,6 +107,7 @@ export default function App() {
   const [openOriginalId, setOpenOriginalId] = useState(null); // course to auto-open in Originals
   const [storefrontOwner, setStorefrontOwner] = useState(null); // creator/org storefront to show
   const [pendingPrepId, setPendingPrepId] = useState(null);     // exam-prep pack to auto-open
+  const [faqTab, setFaqTab] = useState('learner');              // Help & FAQ initial tab
   const [answer, setAnswer] = useState(null); // streamed Ask answer { topic, text, streaming, err }
   const [board, setBoard] = useState(null);   // AI teaching-whiteboard sequence
   const [boarding, setBoarding] = useState(false); // generating a teaching sequence
@@ -592,6 +594,7 @@ export default function App() {
   // A section-change helper: return to the shell and show a section.
   function goSection(id) { setView('library'); setSection(id); setNavOpen(false); setActive(null); setMarketSell(false); }
   function openStorefront(ownerId) { if (!ownerId) return; setStorefrontOwner(ownerId); setView('storefront'); setShowLanding(false); setNavOpen(false); }
+  function openFaq(tab = 'learner') { setFaqTab(tab); setView('faq'); setShowLanding(false); setNavOpen(false); }
   // Creators: jump straight into their dashboard (Marketplace opened in sell mode).
   function openCreatorDashboard() { setView('library'); setSection('market'); setNavOpen(false); setActive(null); setMarketSell(true); }
   // Open a specific EFIKO course in the Originals player (e.g. after buying it in the marketplace).
@@ -644,7 +647,7 @@ export default function App() {
           <Library items={library} online={online} catalogSource={catalogSource} syncing={syncing} onOpen={openCapsule} onDownload={handleDownload} onRemove={handleRemove} onSync={handleSync} />
         </>);
       case 'settings':
-        return <Settings user={user} onSignOut={() => { authLogout(); setUser(null); }} onSignIn={() => setAuthOpen(true)} onGoSection={goSection} onUserUpdate={setUser} />;
+        return <Settings user={user} onSignOut={() => { authLogout(); setUser(null); }} onSignIn={() => setAuthOpen(true)} onGoSection={goSection} onUserUpdate={setUser} onOpenFaq={openFaq} />;
       case 'teach': {
         const org = can(user, 'manage_institution');
         return (<div className="teach-page">
@@ -660,6 +663,7 @@ export default function App() {
             <button className="teach-card" onClick={openStudio}>📝 Lecturer Studio<span>Generate & publish lessons</span></button>
             <button className="teach-card" onClick={() => { window.location.href = `${window.location.pathname}?alwe-studio`; }}>🎨 Whiteboard Studio<span>Author adaptive lessons</span></button>
             <button className="teach-card" onClick={openCreatorDashboard}>💼 Creator dashboard<span>Sell resources & track earnings</span></button>
+            <button className="teach-card" onClick={() => openFaq('creator')}>💬 Help & quick support<span>Creator FAQ + WhatsApp support</span></button>
             {/* Institution-scoped tools — organizations only */}
             {org && <button className="teach-card" onClick={() => { window.location.href = `${window.location.pathname}?classes`; }}>👥 Classes<span>Rosters & class progress</span></button>}
             {org && <button className="teach-card" onClick={() => { window.location.href = `${window.location.pathname}?programmes`; }}>🧭 Programmes<span>Group courses into tracks</span></button>}
@@ -759,6 +763,8 @@ export default function App() {
             <ExamPrepBuilder onBack={() => goSection('teach')} />
           ) : view === 'branding' ? (
             <CreatorBranding onBack={() => goSection('teach')} />
+          ) : view === 'faq' ? (
+            <Faq onBack={() => goSection('home')} initialTab={faqTab} />
           ) : view === 'storefront' ? (
             <CreatorStorefront
               ownerId={storefrontOwner}

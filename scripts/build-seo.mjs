@@ -17,6 +17,7 @@ import { loadOriginals, renderOriginal, originalRoutes, originalsIndexHtml, orig
 import { courseOgSvg, svgToPng } from '../seo/ogimage.mjs';
 import { renderAbout, renderPrivacy, renderContact, aboutPath, privacyPath, contactPath } from '../seo/legal.mjs';
 import { EXAMS } from '../src/examCatalog.js';
+import { LEARNER_FAQ, CREATOR_FAQ } from '../src/faqData.js';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const SYMBOL_SEO = { NGN: '₦', USD: '$', GHS: '₵', KES: 'KSh', ZAR: 'R', UGX: 'USh', TZS: 'TSh', RWF: 'FRw', XOF: 'CFA', EGP: 'E£', EUR: '€', GBP: '£' };
@@ -190,6 +191,23 @@ if (!process.env.SEO_SKIP_PUBLISHED) {
   if (storefrontRoutes.length) console.log(`SEO: ${storefrontRoutes.length} creator storefront page(s) from ${gatewayUrl}`);
 }
 
+// FAQ — a crawlable Help page with FAQ schema (learners + creators), linked from the footer.
+const faqPage = {
+  slug: '/faq',
+  product: 'Efiko Help',
+  title: 'Efiko FAQ — Help for learners, creators & institutions',
+  description: 'Answers to common questions about Efiko: offline learning, certificates, exam prep, pricing, creating and selling courses, payouts, branding and support.',
+  h1: 'Efiko — Frequently asked questions',
+  intro: 'Everything you need to know about learning on Efiko and creating or selling your own courses and exam prep — online or offline.',
+  sections: [
+    { h2: 'For learners', p: LEARNER_FAQ.map((f) => f.q).join(' · ') },
+    { h2: 'For creators & institutions', p: CREATOR_FAQ.map((f) => f.q).join(' · ') }
+  ],
+  faqs: [...LEARNER_FAQ, ...CREATOR_FAQ],
+  schema: 'webpage', related: ['/courses', '/exam-prep', '/ai']
+};
+writePage(faqPage.slug, renderPage(faqPage));
+
 // About + Privacy Policy (crawlable static pages, linked from the app footer).
 writePage(aboutPath, renderAbout());
 writePage(privacyPath, renderPrivacy());
@@ -215,7 +233,7 @@ if (idx.includes('<div id="root"></div>')) {
 }
 
 // Sitemap (products + course content + academy + Originals) + robots.
-writeFileSync(join(dist, 'sitemap.xml'), renderSitemap([...contentRoutes(courses), ...academyRoutes(), ...originalRoutes(originals), ...examRoutes, ...prepRoutes, ...storefrontRoutes, aboutPath, privacyPath, contactPath]), 'utf8');
+writeFileSync(join(dist, 'sitemap.xml'), renderSitemap([...contentRoutes(courses), ...academyRoutes(), ...originalRoutes(originals), ...examRoutes, ...prepRoutes, ...storefrontRoutes, faqPage.slug, aboutPath, privacyPath, contactPath]), 'utf8');
 writeFileSync(join(dist, 'robots.txt'), renderRobots(), 'utf8');
 
 console.log(`SEO prerender: ${PAGES.length} product pages, ${courses.length} course hubs, ${topicCount} topic pages, ${ACADEMY.length} academy pages, ${originals.length} Original course pages (${ogCount} OG images) + sitemap.xml + robots.txt → dist/`);

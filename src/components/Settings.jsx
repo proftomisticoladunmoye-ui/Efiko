@@ -38,7 +38,7 @@ function PerfModeCard() {
   );
 }
 
-export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUserUpdate }) {
+export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUserUpdate, onOpenFaq }) {
   const [credits, setCredits] = useState(null);
   const [stats, setStats] = useState(null);
   const [certs, setCerts] = useState(null);
@@ -195,8 +195,9 @@ export default function Settings({ user, onSignOut, onSignIn, onGoSection, onUse
         <section className="set-card">
           <h3>💬 Help & support</h3>
           <p className="set-sub">Questions or a problem? We're here to help.</p>
+          {onOpenFaq && <button className="course-open set-faq-btn" onClick={() => onOpenFaq('learner')}>Browse FAQs & contact support</button>}
           <p className="set-sub"><a className="footer-link" href="mailto:support@efikolearn.online">support@efikolearn.online</a></p>
-          <p className="set-sub"><a className="footer-link" href="/about/">About Efiko</a> · <a className="footer-link" href="/privacy/">Privacy</a></p>
+          <p className="set-sub"><a className="footer-link" href="/about/">About Efiko</a> · <a className="footer-link" href="/privacy/">Privacy</a> · <a className="footer-link" href="/faq/">FAQ</a></p>
         </section>
       </div>
 

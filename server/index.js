@@ -27,6 +27,7 @@ import { issueCertificate, listCertificates, verifyBySerial, countCertificates }
 import { getBranding as getCreatorBranding, setLogo as setCreatorLogo, certBrandFor, getBrandingPrice, setBrandingPrice } from './core/branding.js';
 import { getStorefront, listStorefronts, moreByOwner } from './core/storefront.js';
 import { getFeatured, getFeaturedIds, setFeaturedIds, listFeaturable } from './core/featured.js';
+import { getSupport, setSupport } from './core/support.js';
 import { createDiscussion, listDiscussions, getDiscussion, addMessage, touchDiscussion, recentMessages, addResource } from './core/thinkspace.js';
 import { getCredits, spend, costOf } from './core/credits.js';
 import { getWallet, ledger as creditLedger, refund as refundCredits, getCosts, saveCosts, credit as grantCredits } from './core/wallet.js';
@@ -1261,6 +1262,20 @@ const server = createServer(async (req, res) => {
     if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
     const body = await readBody(req);
     return json(res, 200, { price: await setBrandingPrice(body) });
+  }
+
+  // --- Support contacts (public read; operator configures) ---
+  if (req.method === 'GET' && url.pathname === '/support') {
+    return json(res, 200, await getSupport());
+  }
+  if (req.method === 'GET' && url.pathname === '/operator/support') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    return json(res, 200, await getSupport());
+  }
+  if (req.method === 'POST' && url.pathname === '/operator/support') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator credentials required' });
+    const body = await readBody(req);
+    return json(res, 200, await setSupport(body));
   }
 
   // --- Featured content (public read; operator curates) ---
