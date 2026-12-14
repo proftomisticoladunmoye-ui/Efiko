@@ -19,6 +19,8 @@ import { addAlweLesson, getAlweLesson, listAlweLessons } from './core/alwe/lesso
 import { createUser, authenticate, getUser, publicUser, countUsers, findByRefCode, ensureRefCode, setReferredBy, updateProfile, setEmailOptOut } from './core/users.js';
 import { sendWelcome, sendCompletion, runReengagementSweep, applyUnsubscribe, emailConfigured } from './core/followups.js';
 import { listCourses, getCourse, courseIdOf } from './core/courses.js';
+import { getCourseDef, listMyCourses, createOrUpdateCourse, addGeneratedLesson, generateCourseFinalTest, setCourseFinalTest, publishCourse, deleteCourse } from './core/creatorCourses.js';
+import { accountCan } from './core/rbac.js';
 import { recordProgress, progressForUsers, getProgress, listProgress } from './core/progress.js';
 import { issueCertificate, listCertificates, verifyBySerial, countCertificates } from './core/certificates.js';
 import { createDiscussion, listDiscussions, getDiscussion, addMessage, touchDiscussion, recentMessages, addResource } from './core/thinkspace.js';
@@ -909,6 +911,34 @@ const server = createServer(async (req, res) => {
     const owned = await purchasedCourseIds(user?.userId);
     return json(res, 200, { courses: courses.map((c) => marketMeta(c, gatedMap, owned)) });
   }
+  // Course Builder GET routes — MUST precede the `/courses/` catch-all below.
+  if (req.method === 'GET' && url.pathname === '/courses/mine') {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthorized' });
+    const defs = await listMyCourses(user.userId);
+    const out = await Promise.all(defs.map(async (d) => {
+      const c = await getCourse(d.courseId);
+      return { ...d, lessonCount: c?.lessons?.length || 0, lessons: c?.lessons || [] };
+    }));
+    return json(res, 200, { courses: out });
+  }
+  if (req.method === 'GET' && url.pathname.match(/^\/courses\/builder\/[^/]+$/)) {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthorized' });
+    const id = decodeURIComponent(url.pathname.split('/').pop());
+    const def = await getCourseDef(id);
+    if (!def || def.ownerId !== user.userId) return json(res, 404, { error: 'course not found' });
+    const c = await getCourse(id);
+    return json(res, 200, { course: { ...def, lessonCount: c?.lessons?.length || 0, lessons: c?.lessons || [] } });
+  }
+  // Learner fetches a course's final test (ships with answers — client-graded, like every
+  // other assessment in the app today).
+  if (req.method === 'GET' && url.pathname.match(/^\/courses\/[^/]+\/final-test$/)) {
+    const id = decodeURIComponent(url.pathname.split('/')[2]);
+    const def = await getCourseDef(id);
+    if (!def?.finalTest?.length) return json(res, 404, { error: 'no final test' });
+    return json(res, 200, { courseId: id, title: def.title, questions: def.finalTest, passMark: CERT_PASS_MARK });
+  }
   if (req.method === 'GET' && url.pathname.startsWith('/courses/')) {
     const id = decodeURIComponent(url.pathname.slice('/courses/'.length));
     const course = await getCourse(id);
@@ -1028,6 +1058,51 @@ const server = createServer(async (req, res) => {
     if (!user) return json(res, 200, { progress: [] });
     return json(res, 200, { progress: await listProgress(user.userId) });
   }
+  // --- Course Builder (Phase 1): a creator/lecturer builds a multi-lesson course, adds a
+  // course-level final test, sets a price, and publishes it. Requires the 'teach' ability.
+  // (The GET routes live above the `/courses/` catch-all so they aren't swallowed by it.) ---
+  if (req.method === 'POST' && url.pathname === '/courses/builder') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'You need a teaching account to build courses.' });
+    try { return json(res, 200, { course: await createOrUpdateCourse(user, await readBody(req)) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/courses/builder/lesson') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    const body = await readBody(req);
+    try { return json(res, 200, { lesson: await addGeneratedLesson(user, body.courseId, body.topic) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/courses/builder/final-test') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    const body = await readBody(req);
+    const def = await getCourseDef(body.courseId);
+    if (!def || def.ownerId !== user.userId) return json(res, 404, { error: 'course not found' });
+    try { return json(res, 200, { course: await generateCourseFinalTest(body.courseId, { count: body.count, difficulty: body.difficulty }) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/courses/builder/final-test/manual') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    const body = await readBody(req);
+    try { return json(res, 200, { course: await setCourseFinalTest(user, body.courseId, body.questions) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/courses/builder/publish') {
+    const user = await authedUser(req);
+    if (!user || !accountCan(user, 'teach')) return json(res, 403, { error: 'unauthorized' });
+    const body = await readBody(req);
+    try { return json(res, 200, { course: await publishCourse(user, body.courseId) }); }
+    catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/courses/builder/delete') {
+    const user = await authedUser(req);
+    if (!user) return json(res, 401, { error: 'unauthorized' });
+    const body = await readBody(req);
+    return json(res, 200, { ok: await deleteCourse(user, body.courseId) });
+  }
   // --- Certificates (V2) ---
   if (req.method === 'POST' && url.pathname === '/certificates') {
     const user = await authedUser(req);
@@ -1036,10 +1111,20 @@ const server = createServer(async (req, res) => {
     const course = await getCourse(courseId);
     if (!course) return json(res, 404, { error: 'course not found' });
     const p = await getProgress(user.userId, courseId);
-    if (!p || (p.bestQuizPct ?? -1) < CERT_PASS_MARK) {
-      return json(res, 403, { error: `Score at least ${CERT_PASS_MARK}% on a quiz to earn this certificate.`, needed: CERT_PASS_MARK, have: p?.bestQuizPct ?? null });
+    // If this is a built course with a COURSE-LEVEL final test, that final is the gate; otherwise
+    // fall back to the best lesson-quiz score (legacy capsule courses have no course final).
+    const def = await getCourseDef(courseId);
+    const hasCourseFinal = Array.isArray(def?.finalTest) && def.finalTest.length > 0;
+    const have = hasCourseFinal ? (p?.bestCourseFinalPct ?? -1) : (p?.bestQuizPct ?? -1);
+    if (have < CERT_PASS_MARK) {
+      return json(res, 403, {
+        error: hasCourseFinal
+          ? `Pass the course final test (${CERT_PASS_MARK}%) to earn this certificate.`
+          : `Score at least ${CERT_PASS_MARK}% on a quiz to earn this certificate.`,
+        needed: CERT_PASS_MARK, have: have < 0 ? null : have
+      });
     }
-    const cert = await issueCertificate({ userId: user.userId, userName: user.name, courseId, courseTitle: course.title, score: p.bestQuizPct });
+    const cert = await issueCertificate({ userId: user.userId, userName: user.name, courseId, courseTitle: course.title, score: have });
     return json(res, 200, { certificate: cert });
   }
   if (req.method === 'GET' && url.pathname === '/certificates') {

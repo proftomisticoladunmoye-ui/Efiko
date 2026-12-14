@@ -22,6 +22,14 @@ export async function recordProgress(userId, courseId, { event, score, total, co
     rec.attempts = (rec.attempts || 0) + 1;
     rec.bestQuizPct = Math.max(rec.bestQuizPct ?? 0, pct);
   }
+  // Course-level final test (built courses): kept separate from per-lesson quiz scores so the
+  // course certificate can require passing the whole-course final, not just one lesson's quiz.
+  if (event === 'courseFinal' && total > 0) {
+    const pct = Math.round((score / total) * 100);
+    rec.started = true;
+    rec.finalAttempts = (rec.finalAttempts || 0) + 1;
+    rec.bestCourseFinalPct = Math.max(rec.bestCourseFinalPct ?? 0, pct);
+  }
   // Teach-back mastery: score is already a 0-100 percentage of understanding shown.
   if (event === 'teachback' && typeof score === 'number') {
     rec.started = true;

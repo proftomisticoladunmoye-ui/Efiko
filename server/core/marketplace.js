@@ -125,6 +125,34 @@ export async function createCreatorListing(user, { title, description, price = 0
   return rec;
 }
 
+// Upsert a marketplace listing for a BUILT COURSE (creator or org). Unlike createCreatorListing,
+// this links the listing to a courseId so a purchase grants access to that EFIKO course, and it
+// updates the existing listing in place when the course is re-published (by listingId).
+export async function createCourseListing(user, { listingId = null, courseId, title, description = '', price = 0, currency = 'NGN', cover = null }) {
+  if (!user?.userId) throw new Error('sign in required');
+  const t = String(title || '').trim();
+  if (!t) throw new Error('title is required');
+  if (!courseId) throw new Error('courseId is required');
+  const isOrg = user.accountType === 'organization';
+  const prev = listingId ? await kvGet(LISTINGS, listingId) : null;
+  const rec = {
+    id: prev?.id || `l_${randomBytes(7).toString('hex')}`,
+    ownerType: isOrg ? 'org' : 'creator',
+    ownerId: user.userId,
+    creatorName: user.name || (isOrg ? 'Institution' : 'Creator'),
+    title: t,
+    description: String(description || '').trim().slice(0, 2000),
+    courseId,
+    cover: cover || prev?.cover || null,
+    price: Math.max(0, Math.round(Number(price) || 0)),
+    currency: CURRENCIES.includes(currency) ? currency : 'NGN',
+    createdAt: prev?.createdAt || Date.now(),
+    updatedAt: Date.now()
+  };
+  await kvPut(LISTINGS, rec.id, rec);
+  return rec;
+}
+
 export async function listCreatorListings(userId) {
   // A seller sees the listings they own, whether they sell as an individual creator or an institution.
   return (await kvAll(LISTINGS)).filter((l) => (l.ownerType === 'creator' || l.ownerType === 'org') && l.ownerId === userId).sort((a, b) => b.createdAt - a.createdAt);
