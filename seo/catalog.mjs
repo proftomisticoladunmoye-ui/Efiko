@@ -89,6 +89,15 @@ export async function fetchPublishedCourses(baseUrl, timeoutMs = 10000) {
   } catch { return null; }
 }
 
+// Fetch published creator/org exam-prep packs from the live gateway (public metadata only —
+// never the question bank). Returns [] on any failure so the build never breaks.
+export async function fetchPublishedPreps(baseUrl, timeoutMs = 10000) {
+  try {
+    const list = await fetchJson(`${baseUrl}/exam-preps/published`, timeoutMs);
+    return list.preps || [];
+  } catch { return []; }
+}
+
 // Merge extra courses into base by course slug + topic slug (base wins on conflict).
 export function mergeCourses(base, extra) {
   const map = new Map(base.map((c) => [c.slug, { ...c, topics: [...c.topics] }]));

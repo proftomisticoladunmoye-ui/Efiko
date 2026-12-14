@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGES } from '../seo/pages.mjs';
 import { renderPage, renderSitemap, renderRobots, renderHomeContent } from '../seo/render.mjs';
-import { loadCourses, fetchPublishedCourses, mergeCourses } from '../seo/catalog.mjs';
+import { loadCourses, fetchPublishedCourses, mergeCourses, fetchPublishedPreps } from '../seo/catalog.mjs';
 import { renderCourseHub, renderTopicPage, contentRoutes } from '../seo/renderContent.mjs';
 import { ACADEMY } from '../seo/guides.mjs';
 import { renderAcademyItem, academyRoutes, academyIndexHtml } from '../seo/renderAcademy.mjs';
@@ -19,6 +19,7 @@ import { renderAbout, renderPrivacy, renderContact, aboutPath, privacyPath, cont
 import { EXAMS } from '../src/examCatalog.js';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const SYMBOL_SEO = { NGN: '₦', USD: '$', GHS: '₵', KES: 'KSh', ZAR: 'R', UGX: 'USh', TZS: 'TSh', RWF: 'FRw', XOF: 'CFA', EGP: 'E£', EUR: '€', GBP: '£' };
 const writePage = (route, html) => {
   const dir = join(dist, route.replace(/^\//, ''));
   mkdirSync(dir, { recursive: true });
@@ -121,6 +122,39 @@ for (const e of EXAMS) {
   examRoutes.push(page.slug);
 }
 
+// Creator/org Exam Prep packs — one indexable page per published pack (breakout SEO per pack).
+// Best-effort: skipped silently if the gateway is unreachable or none are published.
+const prepRoutes = [];
+if (!process.env.SEO_SKIP_PUBLISHED) {
+  const preps = await fetchPublishedPreps(gatewayUrl, Number(process.env.SEO_FETCH_TIMEOUT_MS) || 30000);
+  for (const p of preps) {
+    const label = [p.exam, p.subject].filter(Boolean).join(' ') || 'exam';
+    const by = p.ownerName ? ` by ${p.ownerName}` : '';
+    const priced = Number(p.price) > 0;
+    const page = {
+      slug: `/exam-prep/p/${p.id}`,
+      product: p.title,
+      title: `${p.title} — ${label} practice${by} · Efiko`,
+      description: (p.description || `${p.questionCount} ${label} practice questions${by} on Efiko — exam-style multiple-choice with instant feedback, online or offline.`).slice(0, 180),
+      h1: p.title,
+      intro: `${p.description || `${label} practice${by}.`} ${p.questionCount} exam-style multiple-choice question${p.questionCount === 1 ? '' : 's'} with instant feedback on Efiko — practise online or offline.`,
+      sections: [
+        { h2: 'What you get', p: `${p.questionCount} ${label} practice question${p.questionCount === 1 ? '' : 's'}, each marked instantly with the correct answer shown so you learn from every one.` },
+        { h2: 'Practise anywhere', p: `Efiko is built for low bandwidth, and this pack can be revised fully offline once opened — ideal for exam season.` },
+        { h2: priced ? 'Unlock this pack' : 'Start practising', p: priced ? `This pack is available for ${SYMBOL_SEO[p.currency] || ''}${Number(p.price).toLocaleString()} in the Efiko marketplace. Once unlocked it is yours to revise offline.` : `Open Efiko and start this pack free.` }
+      ],
+      faqs: [
+        { q: `Who made ${p.title}?`, a: `${p.ownerName || 'An Efiko creator'} published this pack on Efiko.` },
+        { q: `How many questions are in ${p.title}?`, a: `${p.questionCount} exam-style multiple-choice question${p.questionCount === 1 ? '' : 's'}.` }
+      ],
+      schema: 'course', related: ['/exam-prep', '/courses', '/ai']
+    };
+    writePage(page.slug, renderPage(page));
+    prepRoutes.push(page.slug);
+  }
+  if (prepRoutes.length) console.log(`SEO: ${prepRoutes.length} creator exam-prep page(s) from ${gatewayUrl}`);
+}
+
 // About + Privacy Policy (crawlable static pages, linked from the app footer).
 writePage(aboutPath, renderAbout());
 writePage(privacyPath, renderPrivacy());
@@ -146,7 +180,7 @@ if (idx.includes('<div id="root"></div>')) {
 }
 
 // Sitemap (products + course content + academy + Originals) + robots.
-writeFileSync(join(dist, 'sitemap.xml'), renderSitemap([...contentRoutes(courses), ...academyRoutes(), ...originalRoutes(originals), ...examRoutes, aboutPath, privacyPath, contactPath]), 'utf8');
+writeFileSync(join(dist, 'sitemap.xml'), renderSitemap([...contentRoutes(courses), ...academyRoutes(), ...originalRoutes(originals), ...examRoutes, ...prepRoutes, aboutPath, privacyPath, contactPath]), 'utf8');
 writeFileSync(join(dist, 'robots.txt'), renderRobots(), 'utf8');
 
 console.log(`SEO prerender: ${PAGES.length} product pages, ${courses.length} course hubs, ${topicCount} topic pages, ${ACADEMY.length} academy pages, ${originals.length} Original course pages (${ogCount} OG images) + sitemap.xml + robots.txt → dist/`);
