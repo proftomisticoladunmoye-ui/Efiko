@@ -17,7 +17,7 @@ import { getClient, FAST_MODEL } from './core/ai/client.js';
 import { generateLesson, isConfigured as alweAuthorConfigured } from './core/alwe/sceneGenerator.js';
 import { addAlweLesson, getAlweLesson, listAlweLessons } from './core/alwe/lessons.js';
 import { createUser, authenticate, getUser, publicUser, countUsers, findByRefCode, ensureRefCode, setReferredBy, updateProfile, setEmailOptOut } from './core/users.js';
-import { sendWelcome, sendCompletion, runReengagementSweep, applyUnsubscribe, emailConfigured } from './core/followups.js';
+import { sendWelcome, sendCompletion, runReengagementSweep, runWeeklyDigestSweep, applyUnsubscribe, emailConfigured } from './core/followups.js';
 import { listCourses, getCourse, courseIdOf } from './core/courses.js';
 import { getCourseDef, listMyCourses, createOrUpdateCourse, addGeneratedLesson, generateCourseFinalTest, setCourseFinalTest, publishCourse, deleteCourse } from './core/creatorCourses.js';
 import { accountCan } from './core/rbac.js';
@@ -1630,6 +1630,11 @@ const server = createServer(async (req, res) => {
     const body = await readBody(req).catch(() => ({}));
     return json(res, 200, await runReengagementSweep({ olderThanDays: Number(body?.olderThanDays) || 3, limit: Number(body?.limit) || 200 }));
   }
+  if (req.method === 'POST' && url.pathname === '/operator/weekly-digest/run') {
+    if (!isOperator(req)) return json(res, 401, { error: 'operator key required' });
+    const body = await readBody(req).catch(() => ({}));
+    return json(res, 200, await runWeeklyDigestSweep({ limit: Number(body?.limit) || 1000 }));
+  }
   if (req.method === 'GET' && url.pathname === '/operator/email/status') {
     if (!isOperator(req)) return json(res, 401, { error: 'operator key required' });
     return json(res, 200, { configured: emailConfigured() });
@@ -2069,5 +2074,17 @@ server.listen(PORT, () => {
     setTimeout(sweep, 2 * 60 * 1000);
     setInterval(sweep, DAY).unref?.();
     console.log('[followups] automated re-engagement sweep enabled (daily).');
+  }
+  // Weekly digest: nudge learners to finish courses + creators to publish drafts. DISABLED by
+  // default — enable with WEEKLY_DIGEST=1 (and a configured email provider). First run ~5 min
+  // after boot, then every 7 days; each account is throttled to at most one weekly email.
+  if (process.env.WEEKLY_DIGEST === '1' && emailConfigured()) {
+    const WEEK = 7 * 24 * 60 * 60 * 1000;
+    const digest = () => runWeeklyDigestSweep()
+      .then((r) => console.log(`[followups] weekly digest: ${JSON.stringify(r)}`))
+      .catch((e) => console.warn('[followups] weekly digest failed:', e.message));
+    setTimeout(digest, 5 * 60 * 1000);
+    setInterval(digest, WEEK).unref?.();
+    console.log('[followups] automated weekly digest enabled (weekly).');
   }
 });

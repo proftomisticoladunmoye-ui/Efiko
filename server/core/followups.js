@@ -7,6 +7,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { sendEmail, emailConfigured } from './email.js';
 import { getUser, setEmailOptOut, markEmailed, usersForReengagement } from './users.js';
+import { listAllProgress } from './progress.js';
+import { listAllCertificates } from './certificates.js';
+import { getCourse } from './courses.js';
+import { listAllCourses } from './creatorCourses.js';
+import { listAllPreps } from './examPreps.js';
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 const SECRET = () => process.env.EMAIL_UNSUB_SECRET || process.env.SESSION_SECRET || 'efiko-dev-unsub';
 const BASE = () => (process.env.PUBLIC_SITE_URL || 'https://efikolearn.online').replace(/\/$/, '');
@@ -120,6 +127,97 @@ export async function sendReengage(userId) {
   const res = await sendEmail({ to: r.u.email, subject: `${name}, your next lesson is waiting 📚`, html });
   if (res.ok) await markEmailed(userId, 'reengagedAt');
   return res;
+}
+
+// --- Weekly digest guard: ready + not emailed in the last ~6 days (survives restarts/double-runs) ---
+const DAY = 24 * 60 * 60 * 1000;
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const li = (items) => `<ul style="padding-left:18px;margin:10px 0;">${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+async function readyWeekly(userId) {
+  const r = await ready(userId);
+  if (r.skip) return r;
+  if (r.u.weeklyDigestAt && Date.now() - r.u.weeklyDigestAt < WEEK - DAY) return { skip: 'throttled' };
+  return r;
+}
+
+// --- Weekly learner nudge: finish a course you started ---
+export async function sendCourseReminder(userId, { courses = [] } = {}) {
+  const r = await readyWeekly(userId);
+  if (r.skip) return { ok: false, skipped: r.skip };
+  if (!courses.length) return { ok: false, skipped: 'nothing' };
+  const name = r.u.name?.split(' ')[0] || 'there';
+  const one = courses.length === 1;
+  const html = shell({
+    userId,
+    title: `Finish what you started, ${name} 📚`,
+    body: `You're part-way through ${one ? 'a course' : 'some courses'} on Efiko. A little this week gets you to the finish line — and a verifiable certificate you can share.
+      <br/>${one ? 'Your course in progress:' : 'Your courses in progress:'}${li(courses)}
+      It only takes 10 minutes, and it all works offline.`,
+    cta: one ? 'Finish your course' : 'Continue learning', ctaUrl: `${APP()}/?utm_source=weekly_course`
+  });
+  const res = await sendEmail({ to: r.u.email, subject: `${name}, finish your course on Efiko 📚`, html });
+  if (res.ok) await markEmailed(userId, 'weeklyDigestAt');
+  return res;
+}
+
+// --- Weekly creator nudge: finish creating & publish ---
+export async function sendCreatorReminder(userId, { courses = [], preps = [] } = {}) {
+  const r = await readyWeekly(userId);
+  if (r.skip) return { ok: false, skipped: r.skip };
+  const drafts = [...courses, ...preps];
+  if (!drafts.length) return { ok: false, skipped: 'nothing' };
+  const name = r.u.name?.split(' ')[0] || 'there';
+  const html = shell({
+    userId,
+    title: `Your work is almost ready to publish, ${name} ✍️`,
+    body: `You have ${drafts.length === 1 ? 'a draft' : `${drafts.length} drafts`} on Efiko waiting to go live. Publishing lets learners find, take and (if you price it) buy your work — and it gets its own shareable page.
+      <br/>Still in draft:${li(drafts)}
+      Add a final test, set a price, and hit publish when you're ready.`,
+    cta: 'Finish & publish', ctaUrl: `${APP()}/?utm_source=weekly_creator`
+  });
+  const res = await sendEmail({ to: r.u.email, subject: `${name}, publish your work on Efiko ✍️`, html });
+  if (res.ok) await markEmailed(userId, 'weeklyDigestAt');
+  return res;
+}
+
+// Weekly digest sweep: nudge learners with unfinished courses and creators with unpublished drafts.
+// Each account gets at most ONE weekly email (a learner who is also a creator gets the creator one,
+// which is sent first). Throttled per account via 'weeklyDigestAt'. Dormant-safe.
+export async function runWeeklyDigestSweep({ limit = 1000 } = {}) {
+  if (!emailConfigured()) return { ok: false, dormant: true, learnerSent: 0, creatorSent: 0 };
+
+  // --- Creators first (so a creator-learner gets the creator nudge, not both) ---
+  const emailed = new Set();
+  const byOwner = new Map(); // ownerId -> { courses:[], preps:[] }
+  for (const c of await listAllCourses()) if (!c.published && c.ownerId) { const e = byOwner.get(c.ownerId) || { courses: [], preps: [] }; e.courses.push(c.title); byOwner.set(c.ownerId, e); }
+  for (const p of await listAllPreps()) if (!p.published && p.ownerId) { const e = byOwner.get(p.ownerId) || { courses: [], preps: [] }; e.preps.push(p.title); byOwner.set(p.ownerId, e); }
+  let creatorSent = 0;
+  for (const [ownerId, d] of byOwner) {
+    const res = await sendCreatorReminder(ownerId, d);
+    if (res.ok) { creatorSent++; emailed.add(ownerId); }
+  }
+
+  // --- Learners with started-but-not-certified courses ---
+  const certSet = new Set((await listAllCertificates()).map((c) => `${c.userId}__${c.courseId}`));
+  const byUser = new Map(); // userId -> Set(courseId)
+  for (const p of await listAllProgress()) {
+    const started = p.started || p.completed || p.bestQuizPct != null || p.bestCourseFinalPct != null || (p.attempts || 0) > 0;
+    if (!started || !p.userId || !p.courseId) continue;
+    if (certSet.has(`${p.userId}__${p.courseId}`)) continue; // already completed
+    if (!byUser.has(p.userId)) byUser.set(p.userId, new Set());
+    byUser.get(p.userId).add(p.courseId);
+  }
+  let learnerSent = 0;
+  for (const [userId, courseIds] of byUser) {
+    if (emailed.has(userId)) continue; // already got the creator nudge
+    const titles = [];
+    for (const cid of [...courseIds].slice(0, 6)) { const c = await getCourse(cid); if (c?.title) titles.push(c.title); }
+    if (!titles.length) continue;
+    const res = await sendCourseReminder(userId, { courses: titles });
+    if (res.ok) learnerSent++;
+    if (learnerSent + creatorSent >= limit) break;
+  }
+  return { ok: true, learnerSent, creatorSent, creatorsPending: byOwner.size, learnersPending: byUser.size };
 }
 
 // Operator/cron sweep: send the one-time re-engagement nudge to eligible users. Idempotent —

@@ -49,6 +49,11 @@ export async function listProgress(userId) {
   return (await kvAll(COLL)).filter((p) => p.userId === userId);
 }
 
+/** Every progress record (for the weekly digest sweep). */
+export async function listAllProgress() {
+  return kvAll(COLL);
+}
+
 /** Progress for a set of users in one course (lecturer class view). */
 export async function progressForUsers(userIds, courseId) {
   const set = new Set(userIds);

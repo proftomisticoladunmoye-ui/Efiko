@@ -38,6 +38,11 @@ export async function listMyCourses(userId) {
 }
 
 /** Published creator courses (for storefronts / discovery in later phases). */
+/** Every creator course incl. drafts (for the weekly digest sweep). */
+export async function listAllCourses() {
+  return kvAll(COLL);
+}
+
 export async function listPublishedCourses() {
   return (await kvAll(COLL)).filter((c) => c.published).sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
 }

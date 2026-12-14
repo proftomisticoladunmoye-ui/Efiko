@@ -32,6 +32,11 @@ export async function getPrep(id) { return kvGet(COLL, id); }
 export async function listMyPreps(userId) {
   return (await kvAll(COLL)).filter((p) => p.ownerId === userId).sort((a, b) => b.updatedAt - a.updatedAt);
 }
+/** Every exam-prep pack incl. drafts (for the weekly digest sweep). */
+export async function listAllPreps() {
+  return kvAll(COLL);
+}
+
 export async function listPublishedPreps() {
   return (await kvAll(COLL)).filter((p) => p.published).sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
 }

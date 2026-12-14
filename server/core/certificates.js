@@ -31,6 +31,11 @@ export async function listCertificates(userId) {
   return (await kvAll(COLL)).filter((c) => c.userId === userId).sort((a, b) => b.issuedAt - a.issuedAt);
 }
 
+/** Every certificate (for the weekly digest sweep — to skip completed courses). */
+export async function listAllCertificates() {
+  return kvAll(COLL);
+}
+
 export async function countCertificates() {
   return (await kvAll(COLL)).length;
 }
