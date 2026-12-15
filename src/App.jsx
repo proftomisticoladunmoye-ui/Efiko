@@ -742,7 +742,7 @@ export default function App() {
         <Sidebar user={user} active={tsOpen ? 'thinkspace' : (view === 'library' ? section : null)} onSelect={(id) => { setNavOpen(false); if (id === 'thinkspace') setTsOpen((o) => !o); else goSection(id); }} onTeach={() => goSection('teach')} />
         {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
         <main className="app-main">
-          <AnnouncementBanner onGoSection={goSection} />
+          {view === 'library' && section === 'home' && <AnnouncementBanner onGoSection={goSection} />}
           <ReconnectNudge onGoSection={goSection} />
           <LiteSuggest />
           {error && <p className="error">{error}</p>}
